@@ -196,7 +196,7 @@ A new game after you send your card: Eat the dots, a snake game you steer with s
 Release notes for 1.5:
 
 ```
-A new look. Your family is on the first page as photo tiles, each with their streak, and tapping someone opens their day. Swipe to the feed to see who did what, and to settings for your photo, a border earned with points (ears, hearts, a crown and more) and a choice of dark, light or glass.
+A new look. Your family is on the first page as photo tiles, each with their streak, and tapping someone opens their day. The feed reads like a story of who's doing what today and who did what before, with yesterday's dares revealed. In settings, move and scale your photo to fit, earn a border with points, and pick dark, light or glass.
 ```
 
 Release notes for 1.4:
