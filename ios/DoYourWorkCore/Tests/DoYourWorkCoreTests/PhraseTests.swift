@@ -38,4 +38,25 @@ final class PhraseTests: XCTestCase {
         XCTAssertEqual(Phrase.count(1, "minute"), "1 minute")
         XCTAssertEqual(Phrase.count(25, "minute"), "25 minutes")
     }
+
+    func testWhatSomeoneIsDoing() {
+        XCTAssertEqual(Phrase.doing("blow leaves"), "is blowing the leaves")
+        XCTAssertEqual(Phrase.doing("make bed"), "is making the bed")
+        XCTAssertEqual(Phrase.doing("scrub tub"), "is scrubbing the tub")
+        XCTAssertEqual(Phrase.doing("tie shoes"), "is tying the shoes")
+        XCTAssertEqual(Phrase.doing("take out trash"), "is taking out trash")
+        XCTAssertEqual(Phrase.doing("free dog"), "is freeing the dog")
+        XCTAssertEqual(Phrase.doing("dishes"), "is doing dishes")
+        XCTAssertEqual(Phrase.doing("fold and put away laundry"), "is folding and putting away laundry")
+        XCTAssertEqual(Phrase.did("fold and put away laundry"), "folded and put away laundry")
+        XCTAssertEqual(Phrase.did("wash and dry dishes"), "washed and dried dishes")
+        XCTAssertEqual(Phrase.doingSentence("push", "blow leaves"), "Push is blowing the leaves today.")
+    }
+
+    func testAChoreAfterTo() {
+        XCTAssertEqual(Phrase.toDo("load dishwasher"), "load the dishwasher")
+        XCTAssertEqual(Phrase.toDo("Load dishwasher"), "load the dishwasher")
+        XCTAssertEqual(Phrase.toDo("feed the fish"), "feed the fish")
+        XCTAssertEqual(Phrase.toDo("dishes"), "do dishes")
+    }
 }

@@ -1341,6 +1341,64 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(label(startingWith: "Phone · joined", in: app).exists)
     }
 
+    /// The feed reads as sentences, has what people are doing today and the dares made; the dares
+    /// screen is drawn like the rest of the app.
+    func testTheFeedTellsWhatEveryoneIsDoingAndDaring() {
+        let app = launch(["-resetData", "-demoFamily"])
+        // Dares need a linked phone that knows whose it is: link this one, and make it riley's.
+        phonesSection(in: app)
+        tapOnceThere(app.buttons["Add a phone"])
+        tapOnceThere(app.buttons["Done"])
+        XCTAssertTrue(label(startingWith: "This phone · joined", in: app).waitForExistence(timeout: wait))
+        goBack(in: app)
+        go(to: "family", in: app)
+        let riley = app.buttons.matching(NSPredicate(format: "label == 'riley' AND NOT (identifier BEGINSWITH 'tile-')")).firstMatch
+        reveal(riley, in: app)
+        riley.tap()
+        XCTAssertTrue(label(startingWith: "This is riley's phone", in: app).waitForExistence(timeout: wait))
+
+        // sam locks in a card: the feed says what sam is doing.
+        open("sam", in: app)
+        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Lock in my card"])
+        XCTAssertTrue(app.buttons["Check everything off first"].waitForExistence(timeout: wait))
+        closeProfile(in: app)
+
+        // riley sends a card: the feed says what riley did.
+        open("riley", in: app)
+        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Lock in my card"])
+        tapWhenReady(checkOffEverything(in: app), "Send it off for approval")
+        closeProfile(in: app)
+
+        // riley dares sam, from the round bolt button.
+        tapOnceThere(app.buttons["dare"])
+        XCTAssertTrue(app.staticTexts["Dares"].waitForExistence(timeout: wait))
+        XCTAssertTrue(app.staticTexts["3 of 3 left today"].exists)
+        let samTarget = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dare-target-' AND label == 'sam'")).firstMatch
+        XCTAssertTrue(samTarget.exists)
+        XCTAssertTrue(samTarget.isSelected, "the only other person is picked")
+        XCTAssertTrue(app.staticTexts["Pick a chore for sam"].exists)
+        let chore = uncheckedChores(in: app).firstMatch
+        reveal(chore, in: app)
+        let choreName = chore.label
+        chore.tap()
+        XCTAssertTrue(app.staticTexts["2 of 3 left today"].waitForExistence(timeout: wait))
+        reveal(app.staticTexts["Your dares today"], in: app)
+        screenshot("60-dares", of: app)
+        tapOnceThere(app.buttons["back"])
+
+        go(to: "feed", in: app)
+        XCTAssertTrue(label(startingWith: "Sam is ", in: app).waitForExistence(timeout: wait), "what sam is doing today, as a sentence")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS ' today.' AND label CONTAINS 'on today' AND label BEGINSWITH 'Sam is '")).firstMatch.exists)
+        // What was sent reads in the past tense: "Riley emptied the ... today."
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Riley ' AND label CONTAINS ' today.' AND label CONTAINS 'waiting'")).firstMatch.exists)
+        // Today's dare, as a sentence, kept secret until tomorrow.
+        let dare = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Riley dared sam to ' AND label CONTAINS 'secret until tomorrow'")).firstMatch
+        XCTAssertTrue(dare.exists, "riley's dare on \(choreName) is on the feed")
+        screenshot("61-feed-doing", of: app)
+    }
+
     func testACodeFromSomewhereElseIsRefused() {
         let app = launch(["-resetData", "-demoFamily", "-scanResult", "https://example.com"])
         phonesSection(in: app)

@@ -99,17 +99,21 @@ enum PhotoCache {
         return image
     }
 
-    /// A picture from the camera or the library as a profile photo: the middle square, 192 pixels a
-    /// side, as JPEG at the best quality that fits `ProfilePhoto.maxBase64`. Nothing else is kept.
-    static func profilePhoto(from image: UIImage) -> String? {
+    /// A picture from the camera or the library as a profile photo: the `square` chosen on the
+    /// "Move and scale" screen (the middle square when there's none), 192 pixels a side, as JPEG at
+    /// the best quality that fits `ProfilePhoto.maxBase64`. Nothing else is kept.
+    static func profilePhoto(from image: UIImage, square crop: CGRect? = nil) -> String? {
         let side = CGFloat(ProfilePhoto.side)
         let w = image.size.width, h = image.size.height
         guard w > 0, h > 0 else { return nil }
-        let scale = side / min(w, h)
+        let short = min(w, h)
+        let crop = crop ?? CGRect(x: (w - short) / 2, y: (h - short) / 2, width: short, height: short)
+        guard crop.width > 0 else { return nil }
+        let scale = side / crop.width
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let square = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
-            image.draw(in: CGRect(x: (side - w * scale) / 2, y: (side - h * scale) / 2, width: w * scale, height: h * scale))
+            image.draw(in: CGRect(x: -crop.minX * scale, y: -crop.minY * scale, width: w * scale, height: h * scale))
         }
         var quality: CGFloat = 0.8
         while quality > 0.05 {

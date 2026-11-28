@@ -1,7 +1,9 @@
 package com.doyourwork.app
 
 import androidx.compose.ui.unit.dp
+import com.doyourwork.app.model.Card
 import com.doyourwork.app.model.ChoreLog
+import com.doyourwork.app.model.Dare
 import com.doyourwork.app.model.Status
 import com.doyourwork.app.model.Player
 import com.doyourwork.app.ui.FEED_MAX
@@ -9,6 +11,10 @@ import com.doyourwork.app.ui.canDare
 import com.doyourwork.app.ui.daresFromProfile
 import com.doyourwork.app.ui.editsLookFromProfile
 import com.doyourwork.app.ui.pagesFor
+import com.doyourwork.app.ui.FeedDoing
+import com.doyourwork.app.ui.feedDareResult
+import com.doyourwork.app.ui.feedDoing
+import com.doyourwork.app.ui.feedDares
 import com.doyourwork.app.ui.feedDay
 import com.doyourwork.app.ui.feedLogs
 import com.doyourwork.app.ui.feedStatus
@@ -70,6 +76,33 @@ class LayoutTest {
         assertEquals("Yesterday", feedDay(today.minusDays(1), today))
         assertEquals("turned down", feedStatus(Status.REJECTED))
         assertEquals("waiting", feedStatus(Status.PENDING))
+    }
+
+    @Test fun theFeedShowsEveryonesEarlierDaresButOnlyMyOwnToday() {
+        val today = LocalDate.of(2026, 11, 27)
+        val dares = listOf(
+            Dare("1", "2", "a", "2026-11-27"), // mine, today: shown, still secret
+            Dare("3", "2", "b", "2026-11-27"), // someone else's, today: secret, not shown
+            Dare("3", "1", "c", "2026-11-26"), // yesterday's: revealed to everyone
+            Dare("1", "3", "d", "2026-11-21"), // six days back: still in the week
+            Dare("3", "2", "e", "2026-11-20"), // seven days back: gone
+        )
+        assertEquals(listOf("a", "c", "d"), feedDares(dares, "1", today).map { it.choreId })
+        assertEquals(emptyList<Dare>(), feedDares(dares, null, today))
+        val names = mapOf("1" to "Mateo", "2" to "Riley", "3" to "Sam")
+        assertEquals("secret until tomorrow", feedDareResult(dares[0], landed = true, today, names))
+        assertEquals("landed · +10 for Sam, +5 for Mateo", feedDareResult(dares[2], landed = true, today, names))
+        assertEquals("missed", feedDareResult(dares[3], landed = false, today, names))
+    }
+
+    @Test fun theFeedShowsWhatsOnTodaysCardsUntilTheyreSent() {
+        val today = LocalDate.of(2026, 11, 27)
+        val cards = mapOf(
+            "1|2026-11-27" to Card("2026-11-27", listOf("a", "b"), listOf(5, 5), listOf(true, false)),
+            "2|2026-11-27" to Card("2026-11-27", listOf("c"), listOf(5), listOf(true), submitted = true), // sent: shown as done
+            "3|2026-11-26" to Card("2026-11-26", listOf("d"), listOf(5), listOf(false)),                   // yesterday's
+        )
+        assertEquals(listOf(FeedDoing("1", "a", true), FeedDoing("1", "b", false)), feedDoing(listOf("3", "2", "1"), cards, today))
     }
 
     @Test fun threePagesOnAPhoneAndTwoBesideTheFamily() {

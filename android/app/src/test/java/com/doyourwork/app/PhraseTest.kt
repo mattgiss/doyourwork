@@ -37,6 +37,29 @@ class PhraseTest {
         assertEquals("Lena swept the kitchen floor on Nov 2.", Phrase.sentence("Lena", "sweep kitchen floor", LocalDate.of(2026, 11, 2), today))
     }
 
+    @Test fun choresReadAsThingsSomeoneIsDoing() {
+        val verbs = mapOf("blow" to "blowing", "make" to "making", "see" to "seeing", "hoe" to "hoeing", "dye" to "dyeing",
+            "tie" to "tying", "lie" to "lying", "scrub" to "scrubbing", "mop" to "mopping", "empty" to "emptying", "Vacuum" to "Vacuuming")
+        for ((verb, said) in verbs) assertEquals(verb, said, Phrase.ing(verb))
+        val chores = mapOf(
+            "blow leaves" to "is blowing the leaves",
+            "make bed" to "is making the bed",
+            "scrub tub" to "is scrubbing the tub",
+            "tie shoes" to "is tying the shoes",
+            "dishes" to "is doing dishes",
+            "fold and put away laundry" to "is folding and putting away laundry",
+            "take out trash" to "is taking out trash",
+        )
+        for ((chore, said) in chores) assertEquals(chore, said, Phrase.doing(chore))
+        assertEquals("Push is blowing the leaves today.", Phrase.doingSentence("push", "blow leaves"))
+    }
+
+    @Test fun choresAsSaidAfterTo() {
+        assertEquals("load the dishwasher", Phrase.toDo("load dishwasher"))
+        assertEquals("do dishes", Phrase.toDo("dishes"))
+        assertEquals("take out the trash", Phrase.toDo("take out the trash"))
+    }
+
     @Test fun counts() {
         assertEquals("1 minute", Phrase.count(1, "minute"))
         assertEquals("25 minutes", Phrase.count(25, "minute"))

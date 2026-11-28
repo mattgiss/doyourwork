@@ -10,10 +10,12 @@ public enum Phrase {
         "read": "read", "ride": "rode", "run": "ran", "set": "set", "shut": "shut", "sweep": "swept",
         "take": "took", "throw": "threw", "write": "wrote", "sit": "sat", "spin": "spun", "hide": "hid",
         "beat": "beat", "sell": "sold", "tell": "told", "find": "found", "hold": "held", "keep": "kept",
-        "cut": "cut", "shake": "shook", "wring": "wrung", "split": "split", "spread": "spread",
+        "cut": "cut", "shake": "shook", "wring": "wrung", "split": "split", "spread": "spread", "dig": "dug", "hit": "hit", "let": "let",
     ]
     /// Short verbs that double their last letter: scrub → scrubbed.
-    private static let doubles: Set<String> = ["scrub", "mop", "wrap", "chop", "prep", "drop", "plan", "stir", "pat", "rub", "tap", "trim", "stop", "dip", "plug", "pop", "tug", "hug", "jog"]
+    private static let doubles: Set<String> = ["scrub", "mop", "wrap", "chop", "prep", "drop", "plan", "stir", "pat", "rub", "tap", "trim", "stop", "dip", "plug", "pop", "tug", "hug", "jog",
+                                                    // Irregular in the past (put → put), but doubled before -ing: putting.
+                                                    "put", "cut", "get", "set", "sit", "run", "shut", "spin", "dig", "hit", "let"]
     /// Words that start a chore name but aren't something you do ("dishes", "trash out").
     private static let notVerbs: Set<String> = ["the", "a", "an", "my", "your", "all", "dishes", "laundry", "trash", "bed", "room", "homework"]
     /// Words after which "the" would read wrong: "feed the fish", "take out the trash", "fold and put away".
@@ -35,13 +37,51 @@ public enum Phrase {
     /// What someone did, as the second half of a sentence: "emptied the kids bathroom trash". A name
     /// that doesn't start with a verb is said as it is: "did dishes".
     public static func did(_ chore: String) -> String {
-        let trimmed = chore.trimmingCharacters(in: .whitespacesAndNewlines)
-        let words = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard let first = words.first else { return "did a chore" }
-        if notVerbs.contains(first.lowercased()) || !first.allSatisfy({ $0.isLetter || $0 == "'" }) { return "did \(trimmed)" }
-        let rest = Array(words.dropFirst())
+        let t = trimmed(chore)
+        if t.isEmpty { return "did a chore" }
+        return phrase(chore, verb: past) ?? "did \(t)"
+    }
+
+    /// "blow" → "blowing", "make" → "making", "tie" → "tying", "scrub" → "scrubbing".
+    public static func ing(_ verb: String) -> String {
+        let v = verb.lowercased()
+        let out: String
+        if v.hasSuffix("ie") { out = String(v.dropLast(2)) + "ying" }
+        else if doubles.contains(v) { out = v + String(v.last!) + "ing" }
+        else if v.count > 2, v.hasSuffix("e"), !v.hasSuffix("ee"), !v.hasSuffix("oe"), !v.hasSuffix("ye") { out = String(v.dropLast()) + "ing" }
+        else { out = v + "ing" }
+        return verb.first?.isUppercase == true ? out.prefix(1).uppercased() + out.dropFirst() : out
+    }
+
+    /// A chore name as words: the first one changed by `verb`, "the" put in where it reads right,
+    /// or nil for a name that doesn't start with something you do ("dishes").
+    private static func phrase(_ chore: String, verb: (String) -> String) -> String? {
+        let words = chore.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: \.isWhitespace).map(String.init)
+        guard let first = words.first, !notVerbs.contains(first.lowercased()), first.allSatisfy({ $0.isLetter || $0 == "'" }) else { return nil }
+        var rest = Array(words.dropFirst())
         let article = !rest.isEmpty && !noArticleAfter.contains(rest[0].lowercased()) && !(rest[0].first?.isNumber ?? false)
-        return ([past(first)] + (article ? ["the"] : []) + rest).joined(separator: " ")
+        // A second verb joined by "and" changes like the first: "folding and putting away laundry".
+        if rest.count > 1, rest[0].lowercased() == "and", !notVerbs.contains(rest[1].lowercased()), rest[1].allSatisfy({ $0.isLetter || $0 == "'" }) {
+            rest[1] = verb(rest[1])
+        }
+        return ([verb(first)] + (article ? ["the"] : []) + rest).joined(separator: " ")
+    }
+
+    private static func trimmed(_ chore: String) -> String { chore.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// What someone's in the middle of: "is blowing the leaves"; "is doing dishes".
+    public static func doing(_ chore: String) -> String {
+        "is " + (phrase(chore, verb: ing) ?? (trimmed(chore).isEmpty ? "doing a chore" : "doing \(trimmed(chore))"))
+    }
+
+    /// A chore after "to": "load the dishwasher"; "do dishes".
+    public static func toDo(_ chore: String) -> String {
+        phrase(chore, verb: { $0.lowercased() == $0 ? $0 : $0.lowercased() }) ?? (trimmed(chore).isEmpty ? "do a chore" : "do \(trimmed(chore))")
+    }
+
+    /// "Push is blowing the leaves today."
+    public static func doingSentence(_ name: String, _ chore: String) -> String {
+        "\(name.prefix(1).uppercased() + name.dropFirst()) \(doing(chore)) today."
     }
 
     /// "today", "yesterday", "on Thursday" within the week, else "on Nov 12".

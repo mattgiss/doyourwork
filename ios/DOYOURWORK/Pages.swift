@@ -236,44 +236,126 @@ struct FeedPage: View {
     @EnvironmentObject var fb: Feedback
     let onDares: () -> Void
 
+    /// One line of the feed: a dare, a chore someone's doing today, or a chore sent.
+    private enum Entry: Identifiable {
+        case dare(Dare)
+        case doing(playerId: String, choreId: String, checked: Bool)
+        case done(ChoreLog)
+        var id: String {
+            switch self {
+            case .dare(let d): "dare|\(d.from)|\(d.target)|\(d.choreId)|\(d.day)"
+            case .doing(let p, let c, _): "doing|\(p)|\(c)"
+            case .done(let l): "done|\(l.id)"
+            }
+        }
+    }
+
     var body: some View {
         let byId = Dictionary(store.members.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let cal = store.calendar
-        let since = cal.date(byAdding: .day, value: -6, to: cal.startOfDay(for: Date()))!
-        let items = Array(store.logs.filter { $0.timestamp >= since && byId[$0.playerId] != nil }
+        let today = cal.startOfDay(for: Date())
+        let since = cal.date(byAdding: .day, value: -6, to: today)!
+        let done = Array(store.logs.filter { $0.timestamp >= since && byId[$0.playerId] != nil }
             .sorted { $0.timestamp > $1.timestamp }.prefix(100))
-        let days = Dictionary(grouping: items) { cal.startOfDay(for: $0.timestamp) }.sorted { $0.key > $1.key }
-        ScrollView {
+        // Earlier days' dares are out in the open; today's only to the one who made them.
+        let dares: [Dare] = store.isLinked ? store.dares.filter { d in
+            guard let day = Self.day(d.day, cal), day >= since, byId[d.from] != nil, byId[d.target] != nil else { return false }
+            return d.day != store.todayKey || d.from == store.me
+        } : []
+        // Locked-in cards for today that haven't been sent: what people are doing right now.
+        let doing: [Entry] = store.members.flatMap { p -> [Entry] in
+            guard let c = store.cards["\(p.id)|\(store.todayKey)"], !c.submitted else { return [] }
+            return c.choreIds.enumerated().map { i, id in .doing(playerId: p.id, choreId: id, checked: c.checked.indices.contains(i) && c.checked[i]) }
+        }
+        var days: [Date: [Entry]] = [:]
+        for d in dares { if let day = Self.day(d.day, cal) { days[day, default: []].append(.dare(d)) } }
+        if !doing.isEmpty { days[today, default: []] += doing }
+        for l in done { days[cal.startOfDay(for: l.timestamp), default: []].append(.done(l)) }
+        let sorted = days.sorted { $0.key > $1.key }
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                if store.isLinked { FeedDares(onDares: onDares) }
-                if items.isEmpty {
+                if store.isLinked, let me = store.me, byId[me] != nil {
+                    let used = store.dares.filter { $0.from == me && $0.day == store.todayKey }.count
+                    TermButton(label: "Make a dare · \(Engine.maxDaresPerDay - used) left today") { fb.tap(); onDares() }
+                }
+                if sorted.isEmpty {
                     Text("Nothing done yet this week. Chores show up here as they're sent in.")
                         .font(.app(.callout)).foregroundStyle(Color.done).padding(.top, 8)
                 }
-                ForEach(days, id: \.key) { day, logs in
+                ForEach(sorted, id: \.key) { day, entries in
                     Text(Self.dayName(day, cal)).font(.app(.subheadline)).fontWeight(.bold).foregroundStyle(Color.done).padding(.top, 8)
-                    ForEach(logs) { l in if let p = byId[l.playerId] { item(l, p) } }
+                    ForEach(entries) { e in entry(e, byId: byId, day: day) }
                 }
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .task(id: store.todayKey) { revealSound() }
     }
 
-    private func item(_ l: ChoreLog, _ p: Player) -> some View {
-        let (word, color): (String, Color) = switch l.status {
-        case Status.approved: ("approved", Theme.good)
-        case Status.rejected: ("turned down", Theme.bad)
-        default: ("waiting", Color.done)
-        }
-        return HStack(spacing: 10) {
-            AvatarView(player: p, size: 52, showsBorder: false).frame(width: 40, height: 40).offset(y: -4)
-            VStack(alignment: .leading, spacing: 2) {
-                (Text(store.shownName(p)).fontWeight(.bold) + Text(" \(store.choreName(l.choreId))"))
-                    .font(.app(.callout)).foregroundStyle(Color.appText).lineLimit(2)
-                HStack(spacing: 6) {
+    /// The dare-landed sound, the first time the feed shows yesterday's dares that earned you points.
+    private func revealSound() {
+        guard store.isLinked, let me = store.me else { return }
+        let yesterday = Engine.dayKey(store.calendar.date(byAdding: .day, value: -1, to: Date())!, calendar: store.calendar)
+        let points = store.dares.filter { $0.day == yesterday }
+            .reduce(0) { $0 + Engine.darePoints(playerId: me, $1, logs: store.logs, calendar: store.calendar) }
+        if points > 0, store.firstReveal(yesterday) { fb.dareLanded() }
+    }
+
+    /// A sentence with the person's name in bold: "**Push** blew the leaves today."
+    private func sentence(_ name: String, _ rest: String) -> Text {
+        Text(name.prefix(1).uppercased() + name.dropFirst()).fontWeight(.bold) + Text(rest)
+    }
+
+    @ViewBuilder
+    private func entry(_ e: Entry, byId: [String: Player], day: Date) -> some View {
+        switch e {
+        case .done(let l):
+            if let p = byId[l.playerId] {
+                let (word, color): (String, Color) = switch l.status {
+                case Status.approved: ("approved", Theme.good)
+                case Status.rejected: ("turned down", Theme.bad)
+                default: ("waiting", Color.done)
+                }
+                let when = Phrase.when(l.timestamp, today: Date(), calendar: store.calendar)
+                row(p, sentence(store.shownName(p), " \(Phrase.did(store.choreName(l.choreId))) \(when)."), bolt: false) {
                     Text(l.timestamp.formatted(date: .omitted, time: .shortened)).foregroundStyle(Color.done)
                     Text(word).foregroundStyle(color)
+                }
+            }
+        case .doing(let pid, let cid, let checked):
+            if let p = byId[pid] {
+                row(p, sentence(store.shownName(p), " \(Phrase.doing(store.choreName(cid))) today."), bolt: false) {
+                    Text(checked ? "checked off, not sent yet" : "on today's card").foregroundStyle(Color.done)
+                }
+            }
+        case .dare(let d):
+            if let from = byId[d.from], let target = byId[d.target] {
+                let line = sentence(store.shownName(from), " dared ")
+                    + Text(store.shownName(target)).fontWeight(.bold)
+                    + Text(" to \(Phrase.toDo(store.choreName(d.choreId))).")
+                row(from, line, bolt: true) {
+                    if d.day == store.todayKey {
+                        Text("secret until tomorrow").foregroundStyle(Color.done)
+                    } else if Engine.dareLanded(d, logs: store.logs, calendar: store.calendar) {
+                        Text("landed · +\(Engine.dareGuesserPoints) for \(store.shownName(from)), +\(Engine.dareDoerPoints) for \(store.shownName(target))")
+                            .foregroundStyle(Theme.good)
+                    } else {
+                        Text("missed").foregroundStyle(Color.done)
+                    }
+                }
+            }
+        }
+    }
+
+    private func row<Detail: View>(_ p: Player, _ text: Text, bolt: Bool, @ViewBuilder detail: () -> Detail) -> some View {
+        HStack(spacing: 10) {
+            AvatarView(player: p, size: 52, showsBorder: false).frame(width: 40, height: 40).offset(y: -4)
+            VStack(alignment: .leading, spacing: 2) {
+                text.font(.app(.callout)).foregroundStyle(Color.appText).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    if bolt { Image(systemName: "bolt.fill").foregroundStyle(Palette.heat.stops[0]) }
+                    detail()
                 }
                 .font(.app(.footnote)).fontWeight(.semibold)
             }
@@ -284,46 +366,16 @@ struct FeedPage: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The start of the day a dare is for (its day is written yyyy-MM-dd).
+    static func day(_ key: String, _ cal: Calendar) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return cal.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
     static func dayName(_ day: Date, _ cal: Calendar) -> String {
         if cal.isDateInToday(day) { return "Today" }
         if cal.isDateInYesterday(day) { return "Yesterday" }
         return day.formatted(.dateTime.weekday(.wide))
-    }
-}
-
-/// The dares, as on the old home screen: the button, and yesterday's revealed.
-private struct FeedDares: View {
-    @EnvironmentObject var store: AppStore
-    @EnvironmentObject var fb: Feedback
-    let onDares: () -> Void
-
-    var body: some View {
-        let names = Dictionary(store.members.map { ($0.id, store.shownName($0)) }, uniquingKeysWith: { a, _ in a })
-        let dares = store.dares
-        let yesterday = Engine.dayKey(store.calendar.date(byAdding: .day, value: -1, to: Date())!, calendar: store.calendar)
-        let revealed = dares.filter { $0.day == yesterday }
-        if let me = store.me, names[me] != nil {
-            let used = dares.filter { $0.from == me && $0.day == store.todayKey }.count
-            TermButton(label: "Make a dare · \(Engine.maxDaresPerDay - used) left today") { fb.tap(); onDares() }
-                .environment(\.palette, .plum)
-        }
-        if !revealed.isEmpty {
-            GroupCard {
-                Text("Yesterday's dares").font(.app(.headline)).foregroundStyle(Color.appText)
-                let myPoints = store.me.map { id in revealed.reduce(0) { $0 + Engine.darePoints(playerId: id, $1, logs: store.logs, calendar: store.calendar) } } ?? 0
-                if myPoints > 0 {
-                    Text("You earned \(myPoints) points from dares.").bold().foregroundStyle(Palette.plum.ink)
-                        .task { if store.firstReveal(yesterday) { fb.dareLanded() } }
-                }
-                ForEach(revealed, id: \.self) { d in
-                    let landed = Engine.dareLanded(d, logs: store.logs, calendar: store.calendar)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("\(names[d.from] ?? d.from) dared \(names[d.target] ?? d.target) to \(store.choreName(d.choreId)).").font(.app(.callout))
-                        Spacer()
-                        Text(landed ? "Done, +\(Engine.dareGuesserPoints)" : "Didn't happen").font(.app(.footnote)).foregroundStyle(landed ? Theme.good : Color.done)
-                    }
-                }
-            }
-        }
     }
 }

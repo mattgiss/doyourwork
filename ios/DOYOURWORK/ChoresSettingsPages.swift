@@ -111,6 +111,7 @@ private struct ProfileCard: View {
     @State private var renaming = false
     @State private var nameDraft = ""
     @State private var problem: String?
+    @State private var cropping: CropItem?
 
     var body: some View {
         GroupCard {
@@ -151,7 +152,14 @@ private struct ProfileCard: View {
             }
         }
         .fullScreenCover(isPresented: $takingSelfie) {
-            SelfieCamera { use($0) }.ignoresSafeArea()
+            SelfieCamera { image in
+                // The camera's cover has to be gone before the next one can come up.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { use(image) }
+            }.ignoresSafeArea()
+        }
+        .fullScreenCover(item: $cropping) { item in
+            PhotoCropView(image: item.image, onUse: { square in cropping = nil; save(item.image, square) },
+                          onCancel: { fb.tap(); cropping = nil })
         }
         .sheet(isPresented: $choosingCharacter) {
             CharacterPicker(current: store.characters[player.id], takenBy: charactersTaken) {
@@ -170,9 +178,14 @@ private struct ProfileCard: View {
         }
     }
 
+    /// A picture from the camera or the library: moved and scaled first.
     private func use(_ image: UIImage?) {
-        guard let image else { return }
-        if let photo = PhotoCache.profilePhoto(from: image) {
+        guard let image, image.size.width > 0, image.size.height > 0 else { return }
+        cropping = CropItem(image: image)
+    }
+
+    private func save(_ image: UIImage, _ square: CGRect) {
+        if let photo = PhotoCache.profilePhoto(from: image, square: square) {
             problem = nil; store.setPhoto(player.id, photo); fb.submit()
         } else {
             problem = "That picture couldn't be used. Try another one?"; fb.error()

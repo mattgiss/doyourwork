@@ -22,24 +22,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.doyourwork.app.engine.PhotoCrop
 import com.doyourwork.app.engine.ProfilePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
- * Turns a picture into a profile photo: the middle square, scaled to [ProfilePhoto.SIDE] on each
- * side, as a JPEG whose quality starts at 80 and drops by 10 until its base64 fits in
- * [ProfilePhoto.MAX_BASE64]. Only the pixels are kept: a fresh JPEG has no location or other
- * details, and the original isn't saved. Null if even the lowest quality is too big.
+ * Turns a picture into a profile photo: the [square] kept on the "Move and scale" screen (the
+ * middle square when none is given), scaled to [ProfilePhoto.SIDE] on each side, as a JPEG whose
+ * quality starts at 80 and drops by 10 until its base64 fits in [ProfilePhoto.MAX_BASE64]. Only the
+ * pixels are kept: a fresh JPEG has no location or other details, and the original isn't saved.
+ * Null if even the lowest quality is too big.
  */
-fun profilePhoto(source: Bitmap): String? {
-    val side = minOf(source.width, source.height)
-    if (side <= 0) return null
-    val square = Bitmap.createBitmap(source, (source.width - side) / 2, (source.height - side) / 2, side, side)
-    val scaled = Bitmap.createScaledBitmap(square, ProfilePhoto.SIDE, ProfilePhoto.SIDE, true)
+fun profilePhoto(source: Bitmap, square: PhotoCrop.Square? = null): String? {
+    if (source.width <= 0 || source.height <= 0) return null
+    val sq = square ?: PhotoCrop.square(source.width.toDouble(), source.height.toDouble(), 1.0, 1.0, 0.0, 0.0)
+    // Whole pixels, kept inside the picture (rounding can push the square a pixel over an edge).
+    val side = sq.side.roundToInt().coerceIn(1, minOf(source.width, source.height))
+    val left = sq.left.roundToInt().coerceIn(0, source.width - side)
+    val top = sq.top.roundToInt().coerceIn(0, source.height - side)
+    val cut = Bitmap.createBitmap(source, left, top, side, side)
+    val scaled = Bitmap.createScaledBitmap(cut, ProfilePhoto.SIDE, ProfilePhoto.SIDE, true)
     var quality = 80
     while (quality > 0) {
         val out = ByteArrayOutputStream()
@@ -82,12 +89,31 @@ fun rememberPhotoTaker(onPhoto: (String) -> Unit, onProblem: (String) -> Unit): 
     // Survives the camera app pushing this one out of memory.
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // The picture waiting on the "Move and scale" screen. Not saved: if the phone drops the app
+    // meanwhile, the photo is simply picked again.
+    var cropping by remember { mutableStateOf<Bitmap?>(null) }
+
     fun use(uri: Uri, cleanUp: () -> Unit = {}) {
         scope.launch {
-            val photo = withContext(Dispatchers.Default) { readPicture(ctx, uri)?.let(::profilePhoto) }
+            val picture = withContext(Dispatchers.Default) { readPicture(ctx, uri) }
             cleanUp()
-            if (photo != null) onPhoto(photo) else onProblem("That picture couldn't be used. Try another one.")
+            if (picture != null && picture.width > 0 && picture.height > 0) cropping = picture
+            else onProblem("That picture couldn't be used. Try another one.")
         }
+    }
+
+    cropping?.let { picture ->
+        PhotoCropScreen(
+            picture,
+            onCancel = { cropping = null },
+            onUse = { square ->
+                cropping = null
+                scope.launch {
+                    val photo = withContext(Dispatchers.Default) { profilePhoto(picture, square) }
+                    if (photo != null) onPhoto(photo) else onProblem("That picture couldn't be used. Try another one.")
+                }
+            },
+        )
     }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) use(uri) }

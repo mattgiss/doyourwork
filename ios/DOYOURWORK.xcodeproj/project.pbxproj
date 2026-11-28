@@ -13,6 +13,7 @@
 		0FCC5E31AEC6EABE1ABB88FC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5C1FAEB70CF3B4B1AD38D45A /* Assets.xcassets */; };
 		1C198951B4BC8DB269099287 /* PhonesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E45DF5623CF03AEA7FF84834 /* PhonesView.swift */; };
 		2190B68AA63C2F7E7FF06166 /* puzzles.json in Resources */ = {isa = PBXBuildFile; fileRef = 60D5ED9EE15A124ED2D16F0E /* puzzles.json */; };
+		23AF1B9AD7BC4AA23EB543EF /* PhotoCropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27CD41278FCF54297733516E /* PhotoCropView.swift */; };
 		251F071347BAEF15C045AF5C /* chores.json in Resources */ = {isa = PBXBuildFile; fileRef = AC4C1ACF8572BB75ED5E25EB /* chores.json */; };
 		2612B2AD3C02ED34C7366BAB /* Typography.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD036D80EA3B407899A56911 /* Typography.swift */; };
 		2DC2ADCA5B20BA9ED3E5D65D /* Pacifico-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 88C93A08CAA412560F80F271 /* Pacifico-OFL.txt */; };
@@ -98,6 +99,7 @@
 		1F30322FB74ED786B905F610 /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
 		2366A5448282A130BC28641B /* WidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridge.swift; sourceTree = "<group>"; };
 		26C3AC6CCAAF2BF2C21DE1C8 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		27CD41278FCF54297733516E /* PhotoCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCropView.swift; sourceTree = "<group>"; };
 		3CC7C494A85F020D377B273C /* SchibstedGrotesk-Black.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SchibstedGrotesk-Black.ttf"; sourceTree = "<group>"; };
 		40C7517C9D3716FDC06E06A6 /* DOYOURWORKWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DOYOURWORKWidgets.entitlements; sourceTree = "<group>"; };
 		4494676B524BCB5B46480EA5 /* ChoreIntakeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreIntakeView.swift; sourceTree = "<group>"; };
@@ -269,6 +271,7 @@
 				1C242792965CB5AA1C037E6A /* Notifications.swift */,
 				7B22526A8D5C183F406C8911 /* Pages.swift */,
 				1E592160EA9ABDFEE691B835 /* Palette.swift */,
+				27CD41278FCF54297733516E /* PhotoCropView.swift */,
 				8F83F5B179389A89CDA0C264 /* PlayerView.swift */,
 				B858C9C08F6A99492AA046E8 /* PrivacyInfo.xcprivacy */,
 				EF4911531450715E4EEFA432 /* PuzzleView.swift */,
@@ -456,6 +459,7 @@
 				68D0358F63A06A8FDA495C1F /* Pages.swift in Sources */,
 				08A11DD4DF5C067703E7410B /* Palette.swift in Sources */,
 				1C198951B4BC8DB269099287 /* PhonesView.swift in Sources */,
+				23AF1B9AD7BC4AA23EB543EF /* PhotoCropView.swift in Sources */,
 				B55AC16FDEE1673B2E0B8010 /* PlayerView.swift in Sources */,
 				6194C01F5855631173CE0556 /* PuzzleView.swift in Sources */,
 				506762AA616744E17FB81B9D /* RelayLink.swift in Sources */,

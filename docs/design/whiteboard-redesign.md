@@ -53,13 +53,79 @@ that person's **profile** over the pages.
 
 ### feed
 
-- On a linked phone, the dares first: the "Make a dare · N left today" button and yesterday's dares
-  revealed.
-- Then what everyone has done, newest first, over the last 7 days, grouped under "Today",
-  "Yesterday" and the weekday name. Each item: the person's avatar (small, no border) on the left,
-  their shown name in bold with the chore name after it ("**Mateo** load dishwasher"), and under that
-  the time and the chore's status: "waiting", "approved" or "turned down". At most 100 items.
-- Empty: "Nothing done yet this week. Chores show up here as they're sent in."
+Third round (28 November 2026): dares are in the timeline, the dares screen matches the rest of the
+app, and a photo can be moved and scaled before it's used.
+
+- On a linked phone that knows whose it is, first the "Make a dare · N left today" button, in the
+  theme's main colour like every other big button (no longer plum). It opens the dares screen.
+- Then what everyone is doing and has done over the last 7 days, grouped under "Today",
+  "Yesterday" and the weekday name. In each day, **that day's dares come first**, then (today only)
+  what people are doing, then the chores sent, newest first.
+- **Everything reads as a sentence** (`Phrase` in the core, the same on Android), the name in bold:
+  - **Doing** (today only): every chore on a locked-in card for today that this phone knows about
+    and hasn't been sent yet: "**Push** is blowing the leaves today." (`Phrase.doingSentence`: the
+    chore's first word as -ing, with the same "the" rule as the past tense). Under it, "checked off,
+    not sent yet" once checked, else "on today's card", in the muted colour. Cards are kept on the
+    phone they're made on, so on a linked phone this shows that phone's people.
+  - **Done**: every chore sent: "**Push** blew the leaves today." (`Phrase.sentence`, with "today",
+    "yesterday" or "on Thursday"). Under it the time and its status: "waiting", "approved" or
+    "turned down".
+- A chore item: the person's avatar (small, no border) on the left, the sentence beside it, the
+  second line under it. At most 100 done items.
+- A **dare** item (linked phones only, since only they have dares), on the same rounded tile with a
+  small bolt in the theme's main colour before the second line: the darer's avatar, then
+  "**Mateo** dared **Riley** to load the dishwasher." (the chore as it's said after "to": its name
+  with the same "the" rule, `Phrase.toDo`), and under that:
+  - a dare from an earlier day (revealed to everyone): "landed · +G for Mateo, +D for Riley" in the
+    good colour when it landed (`Engine.dareLanded`; G and D are `Engine.dareGuesserPoints` and
+    `Engine.dareDoerPoints`), else "missed" in the muted colour;
+  - a dare made today: only the ones **you** made are shown (everyone else's stay secret until
+    tomorrow), with "secret until tomorrow" in the muted colour.
+- The separate "Yesterday's dares" card is gone. The dare-landed sound still plays the first time the
+  feed shows yesterday's dares when you earned points from them.
+- Empty (no chores and no dares to show): "Nothing done yet this week. Chores show up here as
+  they're sent in."
+
+### The dares screen
+
+Opened from the round bolt button, the feed's "Make a dare" button, or a profile's Dare button (with
+that person already picked). Pushed over the pages on a phone, in the right-hand pane on a wide
+screen, as before. It now uses the app's theme and appearance like every other page (no plum):
+
+- A header card in the theme's main colour, like a profile's: a back chevron (identifier "back"), a
+  bolt, "Dares" in bold, and under it "N of 3 left today" (or "All 3 made today").
+- Under the card, in the muted colour: "Guess what someone will do today. If they do it and it's
+  approved, you get G points and they get D. Nobody sees the dares until tomorrow."
+- A card, "Who are you daring?", with everyone else as small avatar tiles (avatar with border, name
+  under it, like settings' "Whose profile?"), in a row that scrolls sideways when there are many. The
+  picked one sits on the surface colour with a 3-point outline in the main colour; the others are
+  plain. If the picked person already sent today's card: "<name> already sent today's card, so it's
+  too late to dare them." in the warning colour.
+- "Pick a chore for <name>", then their pickable chores (the list they see, most overdue first) as
+  the same rounded chore tiles, 2 across. A chore you've dared them to do is lit (checked). Tapping
+  toggles the dare; a refusal ("You've used all 3 dares today." etc.) shows in the bad colour under
+  the header.
+- A card, "Your dares today", when you've made any: each as "<chore> · <name>" with the dared
+  person's small avatar, and "Secret until tomorrow." under the list.
+- With no one else playing: "Once there's someone else playing, you can dare them."
+
+### Moving and scaling a photo
+
+After a selfie is taken or a photo is chosen, and before it's used, a full-screen **Move and scale**
+screen (identifier "photo-crop"):
+
+- The photo on black, with a circle cut out of a 55% black veil: the circle's diameter is the
+  screen's shorter side minus 48 points, centred. What's in the circle is the photo.
+- At first the photo's short side fills the circle (zoom 1), centred. Pinch to zoom, from 1 to 4
+  times; drag to move. The photo always covers the circle: zoom never goes under 1 and a drag stops
+  where an edge would come inside the circle. Double tap switches between 1 and 2 times.
+- "Cancel" (top left) drops the photo; "Use photo" (top right, bold, identifier "photo-use") saves it;
+  "Move and scale" between them. The bar sits below the status bar (and the Dynamic Island).
+- The square around the circle is what's kept: scaled to 192 × 192 and saved as described under
+  Photos. The maths is `PhotoCrop` in the core (the same on Android): with the photo w × h pixels,
+  the circle D points across, zoom z and offset (dx, dy) points from centred, the scale is
+  s = D ÷ min(w, h) × z; the offset is clamped to |dx| ≤ (w·s − D) ÷ 2 and |dy| ≤ (h·s − D) ÷ 2; the
+  crop is the square of side D ÷ s pixels centred on (w ÷ 2 − dx ÷ s, h ÷ 2 − dy ÷ s).
 
 ### A profile
 
@@ -169,7 +235,8 @@ hasn't been earned, still shows if it's known; an unknown one shows as none.
 
 ## Photos
 
-- Taken with the front camera or picked from the photo library, cropped to the middle square,
+- Taken with the front camera or picked from the photo library, moved and scaled by the person
+  (see Moving and scaling a photo; the middle square if they don't change anything),
   scaled to 192 × 192 and saved as JPEG, lowering the quality from 0.8 in steps of 0.1 until the
   base64 is at most 24,000 characters. Nothing else about the photo is kept (no location, no
   original).
