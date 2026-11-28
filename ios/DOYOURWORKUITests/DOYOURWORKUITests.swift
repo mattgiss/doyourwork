@@ -248,9 +248,10 @@ final class DOYOURWORKUITests: XCTestCase {
             .allElementsBoundByIndex.first { $0.isHittable }
     }
 
-    /// One thing done on the feed: "riley load dishwasher", the time, and its verdict.
+    /// One thing done on the feed: "Riley loaded the dishwasher today.", the time, and its verdict.
+    /// The feed capitalises the name, so match it either way.
     private func feedItem(_ name: String, _ verdict: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", name + " ", verdict)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@ AND label ENDSWITH %@", name + " ", verdict)).firstMatch
     }
 
     /// `-demoData`'s month shows: on the feed, riley's approved chores and sam's waiting ones.
