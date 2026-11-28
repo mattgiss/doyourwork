@@ -50,6 +50,8 @@ final class PhraseTests: XCTestCase {
         XCTAssertEqual(Phrase.doing("fold and put away laundry"), "is folding and putting away laundry")
         XCTAssertEqual(Phrase.did("fold and put away laundry"), "folded and put away laundry")
         XCTAssertEqual(Phrase.did("wash and dry dishes"), "washed and dried dishes")
+        XCTAssertEqual(Phrase.did("blow leaves"), "blew the leaves")
+        XCTAssertEqual(Phrase.did("break down boxes"), "broke down boxes")
         XCTAssertEqual(Phrase.doingSentence("push", "blow leaves"), "Push is blowing the leaves today.")
     }
 

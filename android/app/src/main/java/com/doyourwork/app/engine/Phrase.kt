@@ -17,6 +17,9 @@ object Phrase {
         "take" to "took", "throw" to "threw", "write" to "wrote", "sit" to "sat", "spin" to "spun", "hide" to "hid",
         "beat" to "beat", "sell" to "sold", "tell" to "told", "find" to "found", "hold" to "held", "keep" to "kept",
         "cut" to "cut", "shake" to "shook", "wring" to "wrung", "split" to "split", "spread" to "spread", "dig" to "dug", "hit" to "hit", "let" to "let",
+        "blow" to "blew", "grow" to "grew", "draw" to "drew", "fly" to "flew", "drive" to "drove", "eat" to "ate", "break" to "broke",
+        "wake" to "woke", "wear" to "wore", "send" to "sent", "lend" to "lent", "spend" to "spent", "build" to "built", "bend" to "bent",
+        "stick" to "stuck", "teach" to "taught", "catch" to "caught", "pay" to "paid", "wind" to "wound", "freeze" to "froze",
     )
     /** Short verbs that double their last letter: scrub → scrubbed. */
     private val doubles = setOf("scrub", "mop", "wrap", "chop", "prep", "drop", "plan", "stir", "pat", "rub", "tap", "trim", "stop", "dip", "plug", "pop", "tug", "hug", "jog",

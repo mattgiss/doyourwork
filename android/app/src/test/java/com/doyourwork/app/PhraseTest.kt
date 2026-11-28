@@ -27,6 +27,8 @@ class PhraseTest {
             "Vacuum stairs" to "Vacuumed the stairs",
         )
         for ((chore, said) in cases) assertEquals(chore, said, Phrase.did(chore))
+        assertEquals("blew the leaves", Phrase.did("blow leaves"))
+        assertEquals("broke down boxes", Phrase.did("break down boxes"))
     }
 
     @Test fun aWholeSentence() {

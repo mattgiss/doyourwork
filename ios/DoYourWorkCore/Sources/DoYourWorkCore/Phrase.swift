@@ -11,6 +11,9 @@ public enum Phrase {
         "take": "took", "throw": "threw", "write": "wrote", "sit": "sat", "spin": "spun", "hide": "hid",
         "beat": "beat", "sell": "sold", "tell": "told", "find": "found", "hold": "held", "keep": "kept",
         "cut": "cut", "shake": "shook", "wring": "wrung", "split": "split", "spread": "spread", "dig": "dug", "hit": "hit", "let": "let",
+        "blow": "blew", "grow": "grew", "draw": "drew", "fly": "flew", "drive": "drove", "eat": "ate", "break": "broke",
+        "wake": "woke", "wear": "wore", "send": "sent", "lend": "lent", "spend": "spent", "build": "built", "bend": "bent",
+        "stick": "stuck", "teach": "taught", "catch": "caught", "pay": "paid", "wind": "wound", "freeze": "froze",
     ]
     /// Short verbs that double their last letter: scrub → scrubbed.
     private static let doubles: Set<String> = ["scrub", "mop", "wrap", "chop", "prep", "drop", "plan", "stir", "pat", "rub", "tap", "trim", "stop", "dip", "plug", "pop", "tug", "hug", "jog",
