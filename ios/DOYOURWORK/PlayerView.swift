@@ -102,7 +102,7 @@ struct PlayerView: View {
                 DarePicker(target: player) { daring = false }
             } else if let card {
                 if bonusPicking {
-                    PickerView(pool: store.pickable(player.id).filter { !taken.contains($0.id) }, bonus: true) { chosen in
+                    PickerView(playerId: player.id, pool: store.pickable(player.id).filter { !taken.contains($0.id) }, bonus: true) { chosen in
                         store.logBonus(player, chosen); fb.submit(); bonusPicking = false
                     }
                 } else {
@@ -110,7 +110,7 @@ struct PlayerView: View {
                                 bonusLeft: store.pool.filter { !taken.contains($0.id) }.count) { bonusPicking = true }
                 }
             } else {
-                PickerView(pool: store.pickable(player.id).filter { others[$0.id] == nil }, bonus: false,
+                PickerView(playerId: player.id, pool: store.pickable(player.id).filter { others[$0.id] == nil }, bonus: false,
                            notes: (store.rejectedToday(player.id) ? ["Today's earlier chores were turned down, so let's build a new card."] : [])
                                + (others.isEmpty ? [] : ["Someone else already has \(others.count == 1 ? "one" : "\(others.count)") of today's chores."])) { chosen in
                     store.lockIn(player, chosen); fb.lockIn()
@@ -132,13 +132,21 @@ struct PlayerView: View {
 }
 
 private struct PickerView: View {
+    @EnvironmentObject var store: AppStore
+    let playerId: String
     @EnvironmentObject var fb: Feedback
     let pool: [EnrichedChore]
     let bonus: Bool
     /// Shown above the list when there's something the player should know before picking.
     var notes: [String] = []
     let onConfirm: ([EnrichedChore]) -> Void
-    @State private var picked: [String] = []
+    /// Half-picked cards live in the store, so they outlive this view being rebuilt (an iPad
+    /// resized in split view, a foldable changing layout). As on Android (`pickDrafts`).
+    private var draftKey: String { "\(playerId)|\(bonus)" }
+    private var picked: [String] {
+        get { store.pickDrafts[draftKey] ?? [] }
+        nonmutating set { store.pickDrafts[draftKey] = newValue }
+    }
     @State private var suggested: Set<String> = []
 
     var body: some View {
@@ -192,7 +200,7 @@ private struct PickerView: View {
                 }
                 TermButton(label: ready ? (bonus ? "Log \(chosen.count == 1 ? "this chore" : "these \(chosen.count) chores")" : "Lock in my card")
                            : !chosen.isEmpty ? "Add a few more to reach \(Engine.dailyMinutes) minutes" : bonus ? "Pick the chores you did" : "Pick some chores, or let me suggest some",
-                           enabled: ready) { onConfirm(chosen) }
+                           enabled: ready) { store.pickDrafts[draftKey] = nil; onConfirm(chosen) }
             }
         }
         // Chime once when the card first becomes a full day.

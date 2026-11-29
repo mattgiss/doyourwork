@@ -30,6 +30,8 @@ final class AppStore: ObservableObject {
     let starterChores: [Chore]
 
     @Published var settings: Settings { didSet { save("settings.json", settings) } }
+    /// Chores picked for a card but not locked in yet, per "playerId|bonus". Cleared on lock-in.
+    @Published var pickDrafts: [String: [String]] = [:]
     /// Everyone in the family, admins who don't do chores included.
     @Published var members: [Player] { didSet { save("players.json", members); remindersChanged() } }
     /// The family's own chore list.

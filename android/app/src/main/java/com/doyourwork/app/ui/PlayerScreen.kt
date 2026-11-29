@@ -242,10 +242,10 @@ fun PlayerScreen(
                     "Today's earlier chores were turned down, so let's build a new card.".takeIf { vm.rejectedToday(player.id, logs) },
                     "Someone else already has ${if (others.size == 1) "one" else "${others.size}"} of today's chores.".takeIf { others.isNotEmpty() },
                 )
-                Picker(player.id, pool.filter { it.id !in others }, bonus = false, hinge = hinge, notes = notes) { vm.lockIn(player, it); fb.lockIn() }
+                Picker(player.id, pool.filter { it.id !in others }, bonus = false, hinge = hinge, notes = notes, drafts = vm.pickDrafts) { vm.lockIn(player, it); fb.lockIn() }
             }
             bonusPicking -> {
-                Picker(player.id, pool.filter { it.id !in taken }, bonus = true, hinge = hinge) {
+                Picker(player.id, pool.filter { it.id !in taken }, bonus = true, hinge = hinge, drafts = vm.pickDrafts) {
                     vm.logBonus(player, it); fb.submit(); bonusPicking = false
                 }
             }
@@ -265,10 +265,14 @@ private fun Picker(
     hinge: Hinge?,
     /** Shown above the list when there's something the player should know before picking. */
     notes: List<String> = emptyList(),
+    /** Half-picked cards, kept in the view model: they outlive this screen being rebuilt, as it
+     *  is when a phone with a keyboard (the Titan) is turned or a foldable changes layout. */
+    drafts: MutableMap<String, List<String>>,
     onConfirm: (List<EnrichedChore>) -> Unit,
 ) {
-    // Saved across fold/unfold and process death, so unfolding mid-pick keeps the selection.
-    var picked by rememberSaveable(playerId, bonus) { mutableStateOf(listOf<String>()) }
+    val draftKey = "$playerId|$bonus"
+    val picked = drafts[draftKey].orEmpty()
+    fun setPicked(ids: List<String>) { drafts[draftKey] = ids }
     var suggested by rememberSaveable(playerId, bonus) { mutableStateOf(listOf<String>()) }
     val chosen = pool.filter { it.id in picked }
     val total = chosen.sumOf { it.currentMinutes }
@@ -297,8 +301,8 @@ private fun Picker(
                         name = c.name, minutes = c.currentMinutes, escalLevel = c.escalLevel, checked = isPicked, modifier = m,
                         picking = true, faded = !fits,
                         onToggle = {
-                            if (isPicked) { fb.tick(false); picked = picked - c.id; suggested = suggested - c.id }
-                            else if (fits) { fb.tick(true); picked = picked + c.id; suggested = suggested - c.id }
+                            if (isPicked) { fb.tick(false); setPicked(picked - c.id); suggested = suggested - c.id }
+                            else if (fits) { fb.tick(true); setPicked(picked + c.id); suggested = suggested - c.id }
                             else fb.error()
                         },
                     )
@@ -317,7 +321,7 @@ private fun Picker(
                             fb.fill()
                             val next = Engine.suggestFill(picked, pool)
                             suggested = (suggested.filter { it in next } + next.filter { it !in picked }).distinct()
-                            picked = next
+                            setPicked(next)
                         },
                     )
                 }
@@ -330,7 +334,7 @@ private fun Picker(
                         else -> "Pick some chores, or let me suggest some"
                     },
                     enabled = ready,
-                ) { onConfirm(chosen) }
+                ) { drafts.remove(draftKey); onConfirm(chosen) }
             }
         },
     )
