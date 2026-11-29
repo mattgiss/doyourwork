@@ -29,6 +29,7 @@
 		68D0358F63A06A8FDA495C1F /* Pages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B22526A8D5C183F406C8911 /* Pages.swift */; };
 		6B3BBE75B8A9D4F13CD4249D /* AdminSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB3C8D50A876C35934D4F96F /* AdminSettings.swift */; };
 		6B4A4E5A3E0A4F81ED025D0C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26C3AC6CCAAF2BF2C21DE1C8 /* RootView.swift */; };
+		6C4BFEACD92D9A731FF8C55C /* GameApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3658CFFA061F7624F49C8528 /* GameApp.swift */; };
 		708C3F3DBF9864A4E3F1C8AA /* SchibstedGrotesk-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1067664B19CF7592EBDBCE00 /* SchibstedGrotesk-Bold.ttf */; };
 		742AC0397E9D5ED58B2DCC89 /* SchibstedGrotesk-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 576D2D51606DF6E4AD9A179D /* SchibstedGrotesk-Regular.ttf */; };
 		7E2641EFB6536D1FAE88B3A1 /* SchibstedGrotesk-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1067664B19CF7592EBDBCE00 /* SchibstedGrotesk-Bold.ttf */; };
@@ -98,6 +99,7 @@
 		2366A5448282A130BC28641B /* WidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridge.swift; sourceTree = "<group>"; };
 		26C3AC6CCAAF2BF2C21DE1C8 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		27CD41278FCF54297733516E /* PhotoCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCropView.swift; sourceTree = "<group>"; };
+		3658CFFA061F7624F49C8528 /* GameApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameApp.swift; sourceTree = "<group>"; };
 		3CC7C494A85F020D377B273C /* SchibstedGrotesk-Black.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SchibstedGrotesk-Black.ttf"; sourceTree = "<group>"; };
 		40C7517C9D3716FDC06E06A6 /* DOYOURWORKWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DOYOURWORKWidgets.entitlements; sourceTree = "<group>"; };
 		4494676B524BCB5B46480EA5 /* ChoreIntakeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoreIntakeView.swift; sourceTree = "<group>"; };
@@ -267,6 +269,7 @@
 				5AF4E6189F26C35ABA35F1A5 /* DOYOURWORK.entitlements */,
 				9CFCBF2F28B3A9C530916C9A /* DOYOURWORKApp.swift */,
 				67D43AB325B26E414C5FAAD0 /* Feedback.swift */,
+				3658CFFA061F7624F49C8528 /* GameApp.swift */,
 				1C242792965CB5AA1C037E6A /* Notifications.swift */,
 				7B22526A8D5C183F406C8911 /* Pages.swift */,
 				1E592160EA9ABDFEE691B835 /* Palette.swift */,
@@ -453,6 +456,7 @@
 				8E44D1055D2FDCBC7756718F /* DarePicker.swift in Sources */,
 				A4F57CE03CC3585CA73DCBFB /* FamilySync.swift in Sources */,
 				8F293C4A06CEF9E9D3EE1777 /* Feedback.swift in Sources */,
+				6C4BFEACD92D9A731FF8C55C /* GameApp.swift in Sources */,
 				979EE4F296971A1C0BC72506 /* Notifications.swift in Sources */,
 				68D0358F63A06A8FDA495C1F /* Pages.swift in Sources */,
 				08A11DD4DF5C067703E7410B /* Palette.swift in Sources */,

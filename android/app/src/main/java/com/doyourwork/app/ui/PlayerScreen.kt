@@ -440,6 +440,12 @@ private fun CardRun(
                     Text(line, color = lineColor, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
                     if (rejected > 0) Text("You can redo the turned-down ones in a bonus round.",
                         style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp))
+                    // The games are apps of their own now: these open them, or their Play Store page.
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Text("Done for today. Time for a game?", color = Done, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 4.dp).padding(top = 8.dp, bottom = 4.dp))
+                    MainButton("Play Clear the Grid") { fb.unlock(); GameApp.CLEAR_THE_GRID.open(ctx) }
+                    SoftButton("Play Eat the Prey") { fb.unlock(); GameApp.EAT_THE_PREY.open(ctx) }
                     if (bonusLeft > 0) SoftButton("Do a bonus round") { fb.tap(); onBonus() }
                 }
             }
