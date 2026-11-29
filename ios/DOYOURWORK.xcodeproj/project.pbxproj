@@ -32,7 +32,7 @@
 		6B4A4E5A3E0A4F81ED025D0C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26C3AC6CCAAF2BF2C21DE1C8 /* RootView.swift */; };
 		708C3F3DBF9864A4E3F1C8AA /* SchibstedGrotesk-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1067664B19CF7592EBDBCE00 /* SchibstedGrotesk-Bold.ttf */; };
 		742AC0397E9D5ED58B2DCC89 /* SchibstedGrotesk-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 576D2D51606DF6E4AD9A179D /* SchibstedGrotesk-Regular.ttf */; };
-		7BA9080FB45D7B217AF449DD /* DaresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77501BA6709DC4B25326FDFA /* DaresView.swift */; };
+		7BA9080FB45D7B217AF449DD /* DarePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77501BA6709DC4B25326FDFA /* DarePicker.swift */; };
 		7E2641EFB6536D1FAE88B3A1 /* SchibstedGrotesk-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1067664B19CF7592EBDBCE00 /* SchibstedGrotesk-Bold.ttf */; };
 		80BB11A8C8870C329D96700B /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62FF33E604DC22EF32D91A4 /* AppStore.swift */; };
 		84A0FF8131A1848F54330E12 /* ChoreIntakeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4494676B524BCB5B46480EA5 /* ChoreIntakeView.swift */; };
@@ -112,7 +112,7 @@
 		5E03548694F014860CB659F0 /* DOYOURWORKUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DOYOURWORKUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		60D5ED9EE15A124ED2D16F0E /* puzzles.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = puzzles.json; path = ../native/puzzles.json; sourceTree = "<group>"; };
 		67D43AB325B26E414C5FAAD0 /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
-		77501BA6709DC4B25326FDFA /* DaresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaresView.swift; sourceTree = "<group>"; };
+		77501BA6709DC4B25326FDFA /* DarePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarePicker.swift; sourceTree = "<group>"; };
 		7B22526A8D5C183F406C8911 /* Pages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pages.swift; sourceTree = "<group>"; };
 		825FF93ECAB7A0BA80D7F029 /* BackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupView.swift; sourceTree = "<group>"; };
 		860A6D4322607771447CCB82 /* Avatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Avatar.swift; sourceTree = "<group>"; };
@@ -177,7 +177,7 @@
 		09F41292B85792A75F007B56 /* Family */ = {
 			isa = PBXGroup;
 			children = (
-				77501BA6709DC4B25326FDFA /* DaresView.swift */,
+				77501BA6709DC4B25326FDFA /* DarePicker.swift */,
 				19B83183CAACAA7CC6378583 /* FamilySync.swift */,
 				E45DF5623CF03AEA7FF84834 /* PhonesView.swift */,
 				4A3DE5415F0B60A98B70991E /* RelayLink.swift */,
@@ -452,7 +452,7 @@
 				5931B65DEFCDE1107F67AE1B /* ChoresSettingsPages.swift in Sources */,
 				CAD2BE793357EBB772FE20D1 /* Components.swift in Sources */,
 				3D0432BB2B718DFFE7C707A7 /* DOYOURWORKApp.swift in Sources */,
-				7BA9080FB45D7B217AF449DD /* DaresView.swift in Sources */,
+				7BA9080FB45D7B217AF449DD /* DarePicker.swift in Sources */,
 				A4F57CE03CC3585CA73DCBFB /* FamilySync.swift in Sources */,
 				8F293C4A06CEF9E9D3EE1777 /* Feedback.swift in Sources */,
 				979EE4F296971A1C0BC72506 /* Notifications.swift in Sources */,

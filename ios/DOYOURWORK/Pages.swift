@@ -19,8 +19,6 @@ enum Page: String, CaseIterable, Identifiable {
 struct PagesView<Content: View>: View {
     let pages: [Page]
     @Binding var selection: Page
-    /// The round button beside the bar: make a dare. Nil hides it (dares need a linked phone).
-    var onDare: (() -> Void)?
     @ViewBuilder let content: (Page) -> Content
 
     var body: some View {
@@ -31,17 +29,16 @@ struct PagesView<Content: View>: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .overlay(alignment: .bottom) { TabBar(pages: pages, selection: $selection, onDare: onDare).padding(.bottom, 4) }
+        .overlay(alignment: .bottom) { TabBar(pages: pages, selection: $selection).padding(.bottom, 4) }
     }
 }
 
 /// The bar along the bottom, in the iOS 27 style: a floating pill holding the pages, the current
-/// one on a darker bubble, and a round button of its own beside it for daring someone.
+/// one on a darker bubble. Dares are made from someone's profile, not from here.
 struct TabBar: View {
     @EnvironmentObject var fb: Feedback
     let pages: [Page]
     @Binding var selection: Page
-    var onDare: (() -> Void)?
     @Namespace private var bubble
 
     var body: some View {
@@ -51,17 +48,6 @@ struct TabBar: View {
             }
             .padding(5)
             .barFill(Capsule())
-            if let onDare {
-                Button { fb.tap(); onDare() } label: {
-                    Image(systemName: "bolt.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.heat.stops[0])
-                        .frame(width: 58, height: 58)
-                        .barFill(Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(BandPress())
-                .accessibilityLabel("Make a dare")
-                .accessibilityIdentifier("dare")
-            }
         }
         .padding(.horizontal, 16)
     }
@@ -230,11 +216,10 @@ private struct WhosePhone: View {
 
 // MARK: - feed
 
-/// What everyone's done this week, newest first, with the dares on top on a linked phone.
+/// What everyone's done this week, newest first, with the dares among it on a linked phone.
 struct FeedPage: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
-    let onDares: () -> Void
 
     /// One line of the feed: a dare, a chore someone's doing today, or a chore sent.
     private enum Entry: Identifiable {
@@ -274,10 +259,6 @@ struct FeedPage: View {
         let sorted = days.sorted { $0.key > $1.key }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                if store.isLinked, let me = store.me, byId[me] != nil {
-                    let used = store.dares.filter { $0.from == me && $0.day == store.todayKey }.count
-                    TermButton(label: "Make a dare · \(Engine.maxDaresPerDay - used) left today") { fb.tap(); onDares() }
-                }
                 if sorted.isEmpty {
                     Text("Nothing done yet this week. Chores show up here as they're sent in.")
                         .font(.app(.callout)).foregroundStyle(Color.done).padding(.top, 8)

@@ -1379,22 +1379,22 @@ final class DOYOURWORKUITests: XCTestCase {
         tapWhenReady(checkOffEverything(in: app), "Send it off for approval")
         closeProfile(in: app)
 
-        // riley dares sam, from the round bolt button.
-        tapOnceThere(app.buttons["dare"])
-        XCTAssertTrue(app.staticTexts["Dares"].waitForExistence(timeout: wait))
-        XCTAssertTrue(app.staticTexts["3 of 3 left today"].exists)
-        let samTarget = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dare-target-' AND label == 'sam'")).firstMatch
-        XCTAssertTrue(samTarget.exists)
-        XCTAssertTrue(samTarget.isSelected, "the only other person is picked")
-        XCTAssertTrue(app.staticTexts["Pick a chore for sam"].exists)
+        // riley dares sam, from sam's profile: no button of its own in the tab bar, no page of its own.
+        XCTAssertFalse(app.buttons["dare"].exists, "no dare button beside the tab bar")
+        open("sam", in: app)
+        tapOnceThere(app.buttons["dare-person"])
+        XCTAssertTrue(app.staticTexts["3 of 3 dares left today"].waitForExistence(timeout: wait), "the profile turns into daring sam")
+        XCTAssertFalse(app.buttons["dare-person"].exists, "the header's buttons go while daring")
         let chore = uncheckedChores(in: app).firstMatch
         reveal(chore, in: app)
         let choreName = chore.label
         chore.tap()
-        XCTAssertTrue(app.staticTexts["2 of 3 left today"].waitForExistence(timeout: wait))
-        reveal(app.staticTexts["Your dares today"], in: app)
+        XCTAssertTrue(app.staticTexts["2 of 3 dares left today"].waitForExistence(timeout: wait))
+        XCTAssertTrue(label(startingWith: "Your dares on sam today", in: app).waitForExistence(timeout: wait))
         screenshot("60-dares", of: app)
-        tapOnceThere(app.buttons["back"])
+        tapOnceThere(app.buttons["Done"])
+        XCTAssertTrue(app.buttons["dare-person"].waitForExistence(timeout: wait), "back to sam's day")
+        closeProfile(in: app)
 
         go(to: "feed", in: app)
         XCTAssertTrue(label(startingWith: "Sam is ", in: app).waitForExistence(timeout: wait), "what sam is doing today, as a sentence")

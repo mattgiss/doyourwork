@@ -25,12 +25,10 @@ struct RootView: View {
     /// "Switch person" was tapped in settings: ask whose profile, even on a phone that's someone's.
     @SceneStorage("choosing") private var choosing = false
     @State private var adminOpen = false
-    @State private var dareTarget: DareSheet?
     /// A foldable (the iPhone Duo) open on its inner screen, flat or half open: its fold runs top
     /// to bottom down the middle of the screen, so the two panes split there rather than across it.
     @State private var unfolded = false
 
-    private struct DareSheet: Identifiable { let target: String?; var id: String { target ?? "-" } }
 
     /// The person settings shows, if there is one.
     private var person: Player? {
@@ -66,7 +64,6 @@ struct RootView: View {
             .fullScreenCover(isPresented: $adminOpen) {
                 AdminView().environmentObject(store).environmentObject(fb).font(.app(.body)).tint(Theme.accent)
             }
-            .sheet(item: $dareTarget) { DaresView(initialTarget: $0.target).appChrome(store, fb) }
     }
 
     @ViewBuilder private var layout: some View {
@@ -84,7 +81,7 @@ struct RootView: View {
 
     /// The scoreboard was erased and set up again: start from the family page.
     private func reset() {
-        adminOpen = false; dareTarget = nil
+        adminOpen = false
         page = .family; profileId = ""; personId = ""; choosing = false
     }
 
@@ -99,7 +96,7 @@ struct RootView: View {
     @ViewBuilder private func content(_ p: Page) -> some View {
         switch p {
         case .family: FamilyPage(onPick: { profileId = $0.id })
-        case .feed: FeedPage(onDares: { dareTarget = DareSheet(target: nil) })
+        case .feed: FeedPage()
         case .settings: SettingsPage(person: person, onChoose: choose, onSwitch: { choosing = true }, onAdmin: { adminOpen = true })
         }
     }
@@ -110,7 +107,7 @@ struct RootView: View {
         let mine = !store.isLinked || store.me == nil || store.me == p.id
         return PlayerView(player: p,
                           onBack: { profileId = "" },
-                          onDare: canDare && store.me != p.id ? { dareTarget = DareSheet(target: p.id) } : nil,
+                          canDare: canDare && store.me != p.id,
                           onEditLook: mine ? { editLook(p) } : nil)
             // A fresh screen per person, so one kid's half-picked card doesn't carry over to the next.
             .id(p.id)
@@ -125,7 +122,7 @@ struct RootView: View {
         )) {
             VStack(spacing: 0) {
                 LogoHeading()
-                PagesView(pages: Page.allCases, selection: $page, onDare: canDare ? { dareTarget = DareSheet(target: nil) } : nil) { content($0) }
+                PagesView(pages: Page.allCases, selection: $page) { content($0) }
             }
             .background(AppBackdrop())
             .toolbar(.hidden, for: .navigationBar)
@@ -153,8 +150,7 @@ struct RootView: View {
                 Group {
                     if let profile { profileView(profile) }
                     else {
-                        PagesView(pages: right, selection: Binding(get: { right.contains(page) ? page : .feed }, set: { page = $0 }),
-                                  onDare: canDare ? { dareTarget = DareSheet(target: nil) } : nil) { content($0) }
+                        PagesView(pages: right, selection: Binding(get: { right.contains(page) ? page : .feed }, set: { page = $0 })) { content($0) }
                     }
                 }
                 // Rows stretched across a 13-inch screen are hard to read, so the pages keep to a

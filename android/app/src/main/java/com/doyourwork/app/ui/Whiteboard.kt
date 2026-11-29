@@ -98,11 +98,11 @@ data class TabPage(val id: String, val label: String, val icon: @Composable () -
 
 /**
  * The tab bar, floating over the bottom of the pages as iOS 27 draws it: a pill holding the pages
- * (each an icon over its name, the current one on a darker bubble in the main colour), and beside
- * it a round "Make a dare" button with a bolt, when [onDare] is given. As on iOS (`TabBar`).
+ * (each an icon over its name, the current one on a darker bubble in the main colour). Dares are
+ * made from someone's profile, not from here. As on iOS (`TabBar`).
  */
 @Composable
-fun TabBar(pages: List<TabPage>, current: Int, onPick: (Int) -> Unit, onDare: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun TabBar(pages: List<TabPage>, current: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     val fb = LocalFeedback.current
     val main = Palette.HEAT.stops[0]
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
@@ -122,12 +122,6 @@ fun TabBar(pages: List<TabPage>, current: Int, onPick: (Int) -> Unit, onDare: ((
                 }
             }
         }
-        if (onDare != null) Box(
-            Modifier.size(58.dp).barFill(CircleShape).clip(CircleShape)
-                .clickable(onClickLabel = "Make a dare") { fb.tap(); onDare() }
-                .semantics { contentDescription = "Make a dare" },
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.ic_bolt), contentDescription = null, tint = main, modifier = Modifier.size(22.dp)) }
     }
 }
 

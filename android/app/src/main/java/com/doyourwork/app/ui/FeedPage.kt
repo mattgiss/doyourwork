@@ -101,7 +101,7 @@ fun feedDoing(playerIds: List<String>, cards: Map<String, Card>, today: LocalDat
 }
 
 /**
- * The feed page: on a linked phone the "Make a dare" button first, then what everyone has done
+ * The feed page: what everyone has done
  * this week, grouped by day: each day's dares, then (today) what people are doing, then the chores
  * sent. Everything reads as a sentence, the name in bold.
  */
@@ -112,7 +112,6 @@ fun FeedPage(
     logs: List<ChoreLog>,
     shared: Map<String, LocalEntry>,
     me: String?,
-    onDares: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val fb = LocalFeedback.current
@@ -128,10 +127,6 @@ fun FeedPage(
     val canDare = linked && me != null && me in names
     val dares = if (canDare) vm.dares(shared) else emptyList()
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Gap).padding(bottom = LocalPageBottom.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (canDare) {
-            val mineToday = dares.filter { it.from == me && it.day == today.toString() }
-            MainButton("Make a dare · ${Engine.MAX_DARES_PER_DAY - mineToday.size} left today") { fb.tap(); onDares() }
-        }
         // The first time the feed shows yesterday's dares and they earned me points, a cheer.
         val yesterday = today.minusDays(1).toString()
         val myPoints = me?.let { id -> dares.filter { it.day == yesterday }.sumOf { Engine.darePoints(id, it, logs, zone) } } ?: 0

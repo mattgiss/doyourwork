@@ -1,5 +1,6 @@
 package com.doyourwork.app.ui
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
@@ -109,7 +110,8 @@ fun DisplayNameDialog(player: Player, onDismiss: () -> Unit, onSave: (String) ->
  * Who this is, on a rounded card of the theme's main colour at the top of their profile: a back
  * chevron, their avatar with its border, their name (tap to rename) with their version and this
  * week's points, then their xp bar with the streak and what's left to the next version. On the
- * right, "Photo and border" and "Dare" when they apply. As on iOS (`PlayerView`).
+ * right, "Photo and border" and "Dare" (as text) when they apply. While daring or picking a bonus
+ * round the name says so and the buttons go. As on iOS (`PlayerView`).
  */
 @Composable
 fun ProfileHeader(
@@ -120,6 +122,7 @@ fun ProfileHeader(
     bonus: Boolean,
     onBack: (() -> Unit)?,
     onName: () -> Unit,
+    daring: Boolean = false,
     onDare: (() -> Unit)?,
     onEditLook: (() -> Unit)?,
 ) {
@@ -141,23 +144,22 @@ fun ProfileHeader(
             }
             BorderedAvatar(player, character, Modifier.width(56.dp))
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                Text(if (bonus) "${player.shownName} · bonus" else player.shownName, style = MaterialTheme.typography.titleLarge,
+                Text(when { bonus -> "${player.shownName} · bonus"; daring -> "Dare ${player.shownName}"; else -> player.shownName }, style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Black, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable(enabled = !bonus, onClickLabel = "change your display name") { fb.tap(); onName() })
+                    modifier = Modifier.clickable(enabled = !bonus && !daring, onClickLabel = "change your display name") { fb.tap(); onName() })
                 Text("${rank.version} · ${Phrase.count(week, "point")} this week", style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.85f), maxLines = 1)
             }
-            if (!bonus) {
+            if (!bonus && !daring) {
                 if (onEditLook != null) Box(Modifier.padding(start = 6.dp).size(40.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f))
                     .clickable(onClickLabel = "Photo and border") { fb.tap(); onEditLook() }.semantics { contentDescription = "Photo and border" },
                     contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink, modifier = Modifier.size(19.dp))
                 }
-                if (onDare != null) Row(Modifier.padding(start = 6.dp).height(40.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f))
-                    .clickable(onClickLabel = "Dare ${player.shownName}") { fb.tap(); onDare() }.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_bolt), contentDescription = null, tint = ink, modifier = Modifier.size(15.dp))
-                    Text("Dare", color = ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
+                if (onDare != null) Box(Modifier.padding(start = 6.dp).height(40.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f))
+                    .clickable(onClickLabel = "Dare ${player.shownName}") { fb.tap(); onDare() }.padding(horizontal = 14.dp)
+                    .testTag("dare"), contentAlignment = Alignment.Center) {
+                    Text("Dare", color = ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -186,8 +188,8 @@ fun PlayerScreen(
     hinge: Hinge?,
     /** Back to the family. */
     onBack: (() -> Unit)?,
-    /** Dare this person; null when you can't (an unlinked phone, or your own profile). */
-    onDare: (() -> Unit)? = null,
+    /** Whether you can dare this person: not on an unlinked phone, or on your own profile. */
+    canDare: Boolean = false,
     /** Their photo and border, in settings; null on someone else's profile. */
     onEditLook: (() -> Unit)? = null,
     /** Opens the puzzle; offered once today's card is submitted. */
@@ -200,6 +202,8 @@ fun PlayerScreen(
     val family by vm.store.family.collectAsState()
     val pool = remember(logs, player.id, now, family) { vm.pickable(player.id, logs) }
     var bonusPicking by rememberSaveable(player.id) { mutableStateOf(false) }
+    // "Dare" turns the profile into their chores to dare, in place: no page of its own.
+    var daring by rememberSaveable(player.id) { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
     if (naming) DisplayNameDialog(player, onDismiss = { naming = false }) { vm.setDisplayName(player.id, it); naming = false }
     val fb = LocalFeedback.current
@@ -217,9 +221,10 @@ fun PlayerScreen(
     Column(Modifier.fillMaxSize()) {
         // Leaving the bonus picker always needs a way back.
         ProfileHeader(vm, player, character, logs, bonus = bonusPicking,
-            onBack = if (bonusPicking) ({ bonusPicking = false }) else onBack,
-            onName = { naming = true }, onDare = onDare, onEditLook = onEditLook)
+            onBack = when { bonusPicking -> ({ bonusPicking = false }); daring -> ({ daring = false }); else -> onBack },
+            onName = { naming = true }, daring = daring, onDare = if (canDare) ({ daring = true }) else null, onEditLook = onEditLook)
         when {
+            daring && canDare -> DarePicker(vm, player, logs, hinge) { daring = false }
             card == null -> {
                 val notes = listOfNotNull(
                     "Today's earlier chores were turned down, so let's build a new card.".takeIf { vm.rejectedToday(player.id, logs) },

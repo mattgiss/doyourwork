@@ -2,18 +2,20 @@ import SwiftUI
 import DoYourWorkCore
 
 /// Someone's profile, opened from their family tile: their day (pick a card, check it off, submit,
-/// then optionally a bonus round), with a way to dare them, and on your own, to change your look.
+/// then optionally a bonus round). "Dare" turns it into their chores to dare, in place; on your own
+/// profile there's a way to change your look.
 struct PlayerView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
     let player: Player
     /// Back to the family. Nil where there's nothing to go back to.
     var onBack: (() -> Void)?
-    /// Dare this person. Nil when you can't (an unlinked phone, or your own profile).
-    var onDare: (() -> Void)?
+    /// Whether you can dare this person: not on an unlinked phone, or on your own profile.
+    var canDare = false
     /// Change this person's photo and border, in settings. Nil on someone else's profile.
     var onEditLook: (() -> Void)?
     @State private var bonusPicking = false
+    @State private var daring = false
     @State private var editingDisplayName = false
     @State private var displayNameDraft = ""
 
@@ -32,8 +34,8 @@ struct PlayerView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     // Leaving the bonus picker always needs a way back.
-                    if bonusPicking || onBack != nil {
-                        Button { fb.tap(); if bonusPicking { bonusPicking = false } else { onBack?() } } label: {
+                    if bonusPicking || daring || onBack != nil {
+                        Button { fb.tap(); if bonusPicking { bonusPicking = false } else if daring { daring = false } else { onBack?() } } label: {
                             Image(systemName: "chevron.left").font(.system(size: 18, weight: .bold)).frame(width: 32, height: 44)
                         }
                         .accessibilityLabel("Back").accessibilityIdentifier("back")
@@ -42,18 +44,24 @@ struct PlayerView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         // Their own nickname, their own call: no admin needed, and it can't change the
                         // username their points are kept under.
-                        Button {
-                            fb.tap(); displayNameDraft = player.displayName ?? ""; editingDisplayName = true
-                        } label: {
-                            Text(bonusPicking ? "\(store.shownName(player)) · bonus" : store.shownName(player))
+                        // Picking a bonus round or daring, it says so, at full strength, and can't be renamed.
+                        if bonusPicking || daring {
+                            Text(bonusPicking ? "\(store.shownName(player)) · bonus" : "Dare \(store.shownName(player))")
                                 .font(.app(.title3)).fontWeight(.black).lineLimit(1).minimumScaleFactor(0.6)
+                                .accessibilityAddTraits(.isHeader)
+                        } else {
+                            Button {
+                                fb.tap(); displayNameDraft = player.displayName ?? ""; editingDisplayName = true
+                            } label: {
+                                Text(store.shownName(player)).font(.app(.title3)).fontWeight(.black).lineLimit(1).minimumScaleFactor(0.6)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Changes your display name")
                         }
-                        .buttonStyle(.plain).disabled(bonusPicking)
-                        .accessibilityHint("Changes your display name")
                         Text("\(store.rank(player.id).version) · \(Phrase.count(store.weekPoints(player.id), "point")) this week").font(.app(.caption)).fontWeight(.semibold).opacity(0.85)
                     }
                     Spacer(minLength: 8)
-                    if !bonusPicking {
+                    if !bonusPicking && !daring {
                         if let onEditLook {
                             Button { fb.tap(); onEditLook() } label: {
                                 Image(systemName: "camera.fill").font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
@@ -61,9 +69,10 @@ struct PlayerView: View {
                             }
                             .accessibilityLabel("Photo and border").accessibilityIdentifier("edit-look")
                         }
-                        if let onDare {
-                            Button { fb.tap(); onDare() } label: {
-                                Label("Dare", systemImage: "bolt.fill").font(.app(.footnote)).fontWeight(.bold)
+                        if canDare {
+                            Button { fb.tap(); daring = true } label: {
+                                Text("Dare").font(.app(.footnote)).fontWeight(.bold)
+                                    .padding(.horizontal, 2)
                                     .padding(.horizontal, 12).frame(height: 40)
                                     .background(Palette.heat.ink.opacity(0.18), in: Capsule())
                             }
@@ -78,7 +87,9 @@ struct PlayerView: View {
             .background(Palette.heat.stops[0], in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(.horizontal, 16).padding(.bottom, 4)
 
-            if let card {
+            if daring && canDare {
+                DarePicker(target: player) { daring = false }
+            } else if let card {
                 if bonusPicking {
                     PickerView(pool: store.pickable(player.id).filter { !taken.contains($0.id) }, bonus: true) { chosen in
                         store.logBonus(player, chosen); fb.submit(); bonusPicking = false
