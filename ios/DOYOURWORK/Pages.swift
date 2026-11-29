@@ -132,7 +132,12 @@ struct FamilyPage: View {
         GeometryReader { geo in
             // As big as the page allows: one person fills it, and the tiles shrink as more join
             // (`FamilyGrid`), leaving room below for "whose phone" on a linked phone.
-            let below: CGFloat = store.isLinked ? 64 : 0
+            // The "whose phone" card (a title and a row of names) is far taller than the line that
+            // follows once it's answered; leave room for whichever shows, or on a small phone the
+            // card goes under the tiles where the page doesn't scroll.
+            let asking = store.isLinked && !store.players.isEmpty
+                && !store.members.contains(where: { $0.id == store.me })
+            let below: CGFloat = asking ? 128 : store.isLinked ? 32 : 0
             // Room for "Add a person" after everyone.
             let layout = FamilyGrid.layout(count: store.players.count + 1, width: Double(geo.size.width - 32),
                                            height: Double(geo.size.height - 16 - below))

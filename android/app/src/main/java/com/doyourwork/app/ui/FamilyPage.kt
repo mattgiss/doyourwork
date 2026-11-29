@@ -64,7 +64,11 @@ fun FamilyPage(
         // As big as the page allows: one person fills it, and the tiles shrink as more join
         // (FamilyGrid), leaving room below for "whose phone" on a linked phone. As on iOS.
         val bottom = LocalPageBottom.current
-        val below = if (linked) 64.dp else 0.dp
+        // The "whose phone" card (a title and a row of names) is far taller than the line that
+        // follows once it's answered; leave room for whichever shows, or on a small phone the
+        // card goes under the tiles where the page doesn't scroll.
+        val asking = linked && players.isNotEmpty() && (me == null || me !in names)
+        val below = when { asking -> 128.dp; linked -> 32.dp; else -> 0.dp }
         // One more tile than people: "Add a person" goes at the end.
         val layout = FamilyGrid.layout(players.size + 1, (maxWidth - Gap * 2).value.toDouble(),
             (maxHeight - Gap * 2 - bottom - below).value.toDouble())
