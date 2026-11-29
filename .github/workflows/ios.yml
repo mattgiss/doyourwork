@@ -20,7 +20,6 @@ on:
       - 'native/**'
       - 'native/tools/web-engine.html'
       - 'android/app/src/test/resources/golden.json'
-      - 'android/app/src/main/assets/puzzles.json'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
@@ -50,7 +49,7 @@ jobs:
           if [ "$EVENT" != "pull_request" ]; then echo "ios=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           changed=$(git diff --name-only "$BASE...$HEAD")
           echo "Changed in this PR:"; echo "$changed" | sed 's/^/  /'
-          if echo "$changed" | grep -qE '^(ios/|native/|android/app/src/test/resources/golden\.json$|android/app/src/main/assets/puzzles\.json$|\.github/workflows/ios\.yml$)'; then echo "ios=true"; else echo "ios=false"; fi >> "$GITHUB_OUTPUT"
+          if echo "$changed" | grep -qE '^(ios/|native/|android/app/src/test/resources/golden\.json$|\.github/workflows/ios\.yml$)'; then echo "ios=true"; else echo "ios=false"; fi >> "$GITHUB_OUTPUT"
 
   fixtures:
     name: Test data matches the web engine
@@ -66,13 +65,12 @@ jobs:
         run: |
           TZ=UTC node native/tools/golden.js native/tools/web-engine.html android/app/src/test/resources/golden.json
           node native/tools/scenarios.mjs
-          node native/tools/puzzles.mjs
           node native/tools/relay-crypto.mjs
       - name: Fail if the committed test data is stale
         run: |
-          if ! git diff --quiet -- android/app/src/test/resources/golden.json native/fixtures native/puzzles.json android/app/src/main/assets/puzzles.json; then
-            echo "::error::Committed test data is out of date. Re-run native/tools/golden.js, scenarios.mjs, puzzles.mjs and relay-crypto.mjs, commit the results, and update the native engines if their tests then fail."
-            git diff --stat -- android/app/src/test/resources/golden.json native/fixtures native/puzzles.json android/app/src/main/assets/puzzles.json
+          if ! git diff --quiet -- android/app/src/test/resources/golden.json native/fixtures; then
+            echo "::error::Committed test data is out of date. Re-run native/tools/golden.js, scenarios.mjs and relay-crypto.mjs, commit the results, and update the native engines if their tests then fail."
+            git diff --stat -- android/app/src/test/resources/golden.json native/fixtures
             exit 1
           fi
 
@@ -330,7 +328,6 @@ jobs:
           check "compiled asset catalog"        'test -f "$APP/Assets.car"'
           check "privacy manifest"              'test -f "$APP/PrivacyInfo.xcprivacy"'
           check "chore list"                    'test -f "$APP/chores.json"'
-          check "puzzle levels"                 'test -f "$APP/puzzles.json"'
           # Its only server is the encrypted relay; the old plaintext tables are retired.
           check "the relay's address"           'grep -rqa "omemognwvcnonnzjmcxm.supabase.co" "$APP"'
           check "no old tables' address"        '! grep -rqa "ukshxdoqgwoxobjdclpx" "$APP"'

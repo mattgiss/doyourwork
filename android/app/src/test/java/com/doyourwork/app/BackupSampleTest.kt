@@ -71,7 +71,7 @@ class BackupSampleTest {
         log(lena, pick[1], 3, Status.REJECTED)
         // mom plays too.
         log(mom, pick[2], 1); log(mom, pick[3], 1, minute = 1)
-        val b = Backup.make(family, chores, logs, listOf(Dare("2", "3", fish.id, "2026-11-12")), mapOf("2" to 3),
+        val b = Backup.make(family, chores, logs, listOf(Dare("2", "3", fish.id, "2026-11-12")),
             "android-family", "0.4.0", now).copy(id = "android-sample-0001")
         return Backup.encode(b)
     }
@@ -80,12 +80,13 @@ class BackupSampleTest {
         val text = sample()
         File("build/backup-samples").mkdirs()
         File("build/backup-samples/android-family-backup.json").writeText(text)
-        // The kept copy was written before the rename, so it says the old type; apart from that
-        // one value the format must not have moved.
+        // The kept copy was written before the rename, so it says the old type, and while the app
+        // still had its games, so it ends with kai's puzzle level. Apart from those the format must not have moved.
         val kept = File("src/test/resources/backup-android.json").readText()
+        assertTrue(kept.endsWith(""","puzzleLevels":{"2":3}}"""))
         assertTrue(kept.startsWith("""{"type":"${BackupFile.LEGACY_TYPE}","""))
         assertTrue(text.startsWith("""{"type":"${BackupFile.TYPE}","""))
-        assertEquals(kept.replaceFirst(BackupFile.LEGACY_TYPE, BackupFile.TYPE), text)
+        assertEquals(kept.replaceFirst(BackupFile.LEGACY_TYPE, BackupFile.TYPE).replace(""","puzzleLevels":{"2":3}}""", "}"), text)
     }
 
     @Test fun theKeptPreRenameCopyStillRestores() {

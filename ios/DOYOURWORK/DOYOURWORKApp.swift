@@ -64,7 +64,4 @@ enum Theme {
     static let warn = Color.hex(0xEDB82A)
     static let bad = Color.hex(0xFF4D3D)
     static let good = Color.hex(0x6BC276)
-    /// The puzzle's two colours of block: Clear red and Clear blue, both bright on black.
-    static var blockA: Color { ThemeStore.shared.current.isClear ? .hex(0xD90015) : ThemeStore.shared.current.main }
-    static var blockB: Color { ThemeStore.shared.current.isClear ? .hex(0x45AAC0) : .mix(ThemeStore.shared.current.sub, ThemeStore.shared.current.text, 0.35) }
 }

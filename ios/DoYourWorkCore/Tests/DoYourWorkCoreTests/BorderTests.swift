@@ -63,7 +63,7 @@ final class BorderTests: XCTestCase {
     func testBackupKeepsPhotoAndBorder() throws {
         let p = Player(id: "1", name: "mom", isAdmin: true, photo: jpeg, border: "crown")
         let b = Backup(members: [p], codes: [:], chores: [], choreAdded: [:], memberJoined: [:], nextPlayerId: 2, logs: [],
-                       dares: [], puzzleLevels: [:], source: "ios-public", appVersion: "test")
+                       dares: [], source: "ios-public", appVersion: "test")
         let back = try Backup.read(b.data())
         XCTAssertEqual(back.players.first?.photo, jpeg)
         XCTAssertEqual(back.players.first?.border, "crown")

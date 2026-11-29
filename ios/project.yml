@@ -21,9 +21,6 @@ targets:
       - path: ../native/chores.json
         buildPhase: resources
         group: Shared
-      - path: ../native/puzzles.json
-        buildPhase: resources
-        group: Shared
     dependencies:
       - package: DoYourWorkCore
       - target: DOYOURWORKWidgets

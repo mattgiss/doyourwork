@@ -211,8 +211,6 @@ private struct CardRunView: View {
     let others: [String: String]
     let bonusLeft: Int
     let onBonus: () -> Void
-    @State private var puzzleOpen = false
-    @State private var snakeOpen = false
 
     var body: some View {
         let rank = store.rank(player.id)
@@ -289,7 +287,6 @@ private struct CardRunView: View {
                         store.submit(player, card); fb.submit()
                     }
                     HStack {
-                        Text("The puzzle opens once you send your card.").font(.app(.footnote)).foregroundStyle(Color.done)
                         Spacer()
                         Button("Change my picks") { fb.tap(); store.clearCard(player) }.font(.app(.footnote)).fontWeight(.bold).foregroundStyle(Color.appText).frame(minHeight: 44)
                     }
@@ -310,21 +307,6 @@ private struct CardRunView: View {
                         }
                     }
                     .font(.app(.callout)).fontWeight(.semibold).padding(.horizontal, 20).padding(.vertical, 10)
-                    let minutesLeft = store.puzzleMinutesLeft(player.id)
-                    if minutesLeft > 0 {
-                        let level = store.puzzleLevel(player.id)
-                        let best = store.snakeBest(player.id)
-                        // The time left gets its own line, so each button is just its game.
-                        Text("\(Phrase.count(minutesLeft, "minute")) of games left today").font(.app(.callout)).fontWeight(.semibold)
-                            .foregroundStyle(Color.done).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 4)
-                            .accessibilityIdentifier("games-time-left")
-                        TermButton(label: "Clear the grid · level \(level)") { fb.unlock(); puzzleOpen = true }
-                        // The second game, sharing the same 30 minutes.
-                        OutlineButton(label: best > 0 ? "Eat the dots · best \(best)" : "Eat the dots") { fb.unlock(); snakeOpen = true }
-                            .accessibilityIdentifier("play-snake")
-                    } else {
-                        Text("That's your 30 minutes of games for today. See you tomorrow!").foregroundStyle(Color.done).padding(.horizontal, 20).padding(.vertical, 18)
-                    }
                     if bonusLeft > 0 { OutlineButton(label: "Do a bonus round") { fb.tap(); onBonus() } }
                 }
             }
@@ -332,12 +314,6 @@ private struct CardRunView: View {
         }
         // Celebrate the first time this screen shows a new version (approval may have happened elsewhere).
         .task(id: rank.level) { if store.isNewLevel(player.id, rank.level) { fb.levelUp() } }
-        .fullScreenCover(isPresented: $puzzleOpen, onDismiss: { store.puzzleTimeShown() }) {
-            PuzzleView(player: player).environmentObject(store).environmentObject(fb).font(.app(.body)).tint(Theme.accent)
-        }
-        .fullScreenCover(isPresented: $snakeOpen, onDismiss: { store.puzzleTimeShown() }) {
-            SnakeView(player: player).environmentObject(store).environmentObject(fb).font(.app(.body)).tint(Theme.accent)
-        }
     }
 
     /// Yes and No in the corner of a waiting tile, in the lit tile's own colours.

@@ -87,8 +87,7 @@ private val TAB_PAGES = mapOf(
  * The whole app (docs/design/whiteboard-redesign.md): the heading, and three pages swiped between
  * (family · feed · settings) under a floating tab bar. Tapping a family tile opens that person's
  * profile over the pages. Once there's room for two panes, family stays on the left and the right
- * pane swipes between feed and settings, or shows the profile. The puzzle and snake take the whole
- * window. Admin changes sit where they belong (approving on a profile or in the feed, people on
+ * pane swipes between feed and settings, or shows the profile. Admin changes sit where they belong (approving on a profile or in the feed, people on
  * profiles and the family page, the rest in settings), all behind one [AdminGate].
  * Kept apart from the activity so it can be drawn without the activity's sync loop.
  */
@@ -116,13 +115,8 @@ fun AppRoot(vm: AppViewModel) {
     var personId by rememberSaveable { mutableStateOf<String?>(null) }
     /** "Switch person" was tapped in settings: ask whose profile, even on a phone that's someone's. */
     var choosing by rememberSaveable { mutableStateOf(false) }
-    // The puzzle takes the whole window, even beside the list on a foldable, so its flash fills the screen.
-    var puzzleId by rememberSaveable { mutableStateOf<String?>(null) }
-    var snakeId by rememberSaveable { mutableStateOf<String?>(null) }
     val person = if (choosing) null else players.firstOrNull { it.id == (personId ?: me) }
     val profile = players.firstOrNull { it.id == profileId }
-    val puzzlePlayer = players.firstOrNull { it.id == puzzleId }
-    val snakePlayer = players.firstOrNull { it.id == snakeId }
 
     val scope = rememberCoroutineScope()
 
@@ -147,10 +141,8 @@ fun AppRoot(vm: AppViewModel) {
             fun go(name: String) { names.indexOf(name).takeIf { it >= 0 }?.let { scope.launch { pager.animateScrollToPage(it) } } }
             val openProfile = { p: Player -> profileId = p.id }
 
-            BackHandler(enabled = puzzlePlayer != null || snakePlayer != null || profile != null || pager.currentPage != 0) {
+            BackHandler(enabled = profile != null || pager.currentPage != 0) {
                 when {
-                    puzzlePlayer != null -> puzzleId = null
-                    snakePlayer != null -> snakeId = null
                     profile != null -> profileId = null
                     else -> scope.launch { pager.animateScrollToPage(0) }
                 }
@@ -183,15 +175,10 @@ fun AppRoot(vm: AppViewModel) {
                         canDare = daresFromProfile(linked, me, players, p.id),
                         onEditLook = if (editsLookFromProfile(linked, me, p.id)) ({
                             personId = p.id; choosing = false; profileId = null; go("settings")
-                        }) else null,
-                        onPuzzle = { puzzleId = p.id }, onSnake = { snakeId = p.id })
+                        }) else null)
                 }
             }
-            if (puzzlePlayer != null) {
-                Box(Modifier.statusBarsPadding()) { PuzzleScreen(vm, puzzlePlayer, onBack = { puzzleId = null }) }
-            } else if (snakePlayer != null) {
-                Box(Modifier.statusBarsPadding()) { SnakeScreen(vm, snakePlayer, onBack = { snakeId = null }) }
-            } else if (twoPane) {
+            if (twoPane) {
                 // The heading runs across the top of both panes, so the family and what's beside it
                 // start at the same height.
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {

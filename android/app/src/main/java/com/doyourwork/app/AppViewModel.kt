@@ -4,8 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.doyourwork.app.data.Store
 import com.doyourwork.app.engine.Engine
-import com.doyourwork.app.engine.PuzzlePack
-import com.doyourwork.app.engine.PuzzleTime
 import com.doyourwork.app.engine.AdminCode
 import com.doyourwork.app.engine.Backup
 import com.doyourwork.app.engine.BackupFile
@@ -390,50 +388,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return level > last
     }
 
-    // ─── Puzzle ─────────────────────────────────────────────────────────────
-
-    val puzzlePack: PuzzlePack by lazy { PuzzlePack.parse(app.assets.open("puzzles.json").bufferedReader().readText()) }
-    private val puzzleProgress = app.getSharedPreferences("puzzle", android.content.Context.MODE_PRIVATE)
-
-    /** The puzzle level a player plays next (1 until they clear one). Kept on this phone. */
-    fun puzzleLevel(playerId: String): Int = puzzleProgress.getInt(playerId, 1)
-
-    /** A player cleared [level]: the next one is unlocked. Replaying an old level changes nothing. */
-    fun puzzleCleared(playerId: String, level: Int) {
-        if (level >= puzzleLevel(playerId)) puzzleProgress.edit().putInt(playerId, level + 1).apply()
-    }
-
-    private val puzzleTime = app.getSharedPreferences("puzzle_time", android.content.Context.MODE_PRIVATE)
-    private fun timeKey(playerId: String) = "$playerId|${today()}"
-
-    /** Puzzle time this player has used today, on this phone. */
-    fun puzzleUsedMs(playerId: String): Long = puzzleTime.getLong(timeKey(playerId), 0L)
-
-    fun puzzleMsLeft(playerId: String): Long = PuzzleTime.msLeft(puzzleUsedMs(playerId))
-
-    /** Adds time spent on the puzzle. Days before today are dropped as it goes. */
-    fun addPuzzleTime(playerId: String, ms: Long) {
-        if (ms <= 0) return
-        val key = timeKey(playerId)
-        val e = puzzleTime.edit()
-        for (k in puzzleTime.all.keys) if (!k.endsWith("|${today()}")) e.remove(k)
-        e.putLong(key, puzzleTime.getLong(key, 0L) + ms).apply()
-    }
-
-    // ─── Snake ──────────────────────────────────────────────────────────────
-
-    /** Each player's best snake score. Kept on this phone; never synced. */
-    private val snakeScores = app.getSharedPreferences("snake", android.content.Context.MODE_PRIVATE)
-
-    fun snakeBest(playerId: String): Int = snakeScores.getInt(playerId, 0)
-
-    /** Records a finished game. Returns true when it beats the player's best. */
-    fun snakeFinished(playerId: String, score: Int): Boolean {
-        if (score <= snakeBest(playerId)) return false
-        snakeScores.edit().putInt(playerId, score).apply()
-        return true
-    }
-
     /** True the first time yesterday's dare results are shown on this phone. */
     fun firstReveal(day: String): Boolean {
         if (seen.getString("reveal", null) == day) return false
@@ -493,9 +447,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun eraseEverything() {
         store.eraseAll()
         seen.edit().clear().apply()
-        puzzleProgress.edit().clear().apply()
-        puzzleTime.edit().clear().apply()
-        snakeScores.edit().clear().apply()
+        // What the games that used to be in the app kept: there's no other way left to clear it.
+        for (name in LEGACY_GAME_PREFS) getApplication<Application>().deleteSharedPreferences(name)
         prefs.edit().clear().apply()
         biometricUnlock.value = false
         syncedOnce.value = false
@@ -580,9 +533,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.setFamily(f.copy(members = f.members.filter { it.id != m.id }, adminCodes = f.adminCodes - m.id,
             memberJoined = f.memberJoined - m.id, removed = f.removed + m.id), now())
         seen.edit().remove(m.id).apply()
-        puzzleProgress.edit().remove(m.id).apply()
-        puzzleTime.edit().apply { puzzleTime.all.keys.filter { it.startsWith("${m.id}|") }.forEach { remove(it) } }.apply()
-        snakeScores.edit().remove(m.id).apply()
         requestSync()
     }
 
@@ -678,8 +628,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Everything this phone knows about the game, as the text of a backup file. */
     fun exportBackup(): String {
         val f = store.family.value
-        val levels = f.members.associate { it.id to puzzleLevel(it.id) }.filterValues { it > 1 }
-        return Backup.encode(Backup.make(f, store.pool, store.logs.value, dares(store.state.value), levels,
+        return Backup.encode(Backup.make(f, store.pool, store.logs.value, dares(store.state.value),
             "android", appVersion, now()))
     }
 
@@ -701,7 +650,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val r = Backup.replace(b)
             store.eraseAll()
             seen.edit().clear().apply()
-            puzzleProgress.edit().clear().apply { r.puzzleLevels.forEach { (id, l) -> putInt(id, l) } }.apply()
             store.setFamily(r.family, t)
             store.addLogs(r.logs)
             // Kept where dares always live ("dare|<from>|<day>"), so their points count as on iOS.
@@ -710,11 +658,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return r.counts
         }
         if (alreadyRestored(b)) return RestoreCounts(0, 0, 0)
-        val m = Backup.merge(store.family.value, store.pool, store.logs.value,
-            store.family.value.members.associate { it.id to puzzleLevel(it.id) }, b, zone, t)
+        val m = Backup.merge(store.family.value, store.pool, store.logs.value, b, zone, t)
         store.setFamily(m.family, t)
         store.addLogs(m.newLogs)
-        m.puzzleLevels.forEach { (id, l) -> if (l > puzzleLevel(id)) puzzleProgress.edit().putInt(id, l).apply() }
         store.setState(KEY_RESTORED, store.state.value[KEY_RESTORED]?.items.orEmpty() + b.id, t)
         requestSync()
         return m.counts
@@ -732,6 +678,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_BIOMETRIC = "biometric_unlock"
         /** Shared: ids of backups already merged into the family, so a repeat does nothing. */
         const val KEY_RESTORED = "restored_backups"
+        /** Where the puzzle and snake, since moved to apps of their own, kept levels, time played and best scores. */
+        val LEGACY_GAME_PREFS = listOf("puzzle", "puzzle_time", "snake")
         const val OFFLINE = "Can't reach the server. Check the connection and try again."
     }
 }

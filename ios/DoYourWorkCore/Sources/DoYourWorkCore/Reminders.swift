@@ -36,7 +36,7 @@ public enum Reminders {
         "Do your work. Then play.",
         "Many hands make light work.",
         "Beat yesterday's you.",
-        "The game unlocks when the work is done.",
+        "Free time starts when the work is done.",
         "First one to pick sets the pace.",
         "A calm morning beats a late scramble.",
         "Ready, set, chores.",

@@ -132,7 +132,7 @@ right-hand pane on a wide screen.
   - A **camera** button, "Photo and border", that goes to settings with this person chosen.
     Only on your own profile (a linked phone that knows whose it is), or on anyone's on a phone
     that isn't someone's.
-- Below, their day exactly as before (pick a card, check it off, send it, games, bonus round),
+- Below, their day exactly as before (pick a card, check it off, send it, bonus round),
   with the chores as **rounded tiles in a grid, 2 across**, each with the chore name and its
   minutes (or its verdict once sent). A picked tile (when picking) or an unchecked one (on a card)
   is lit in the theme's main colour; the others are on the surface colour. "!" and "!!" for
