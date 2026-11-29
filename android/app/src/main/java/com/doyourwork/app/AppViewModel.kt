@@ -49,6 +49,10 @@ import kotlinx.coroutines.launch
  * Screens read the store's flows and call these actions.
  */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
+    /** Chores picked for a card but not locked in yet, per "playerId|bonus": kept here so turning
+     *  the phone or a change of layout doesn't lose them. Cleared when the card is locked in. */
+    val pickDrafts = androidx.compose.runtime.mutableStateMapOf<String, List<String>>()
+
     val store = Store(app)
     val zone: ZoneId get() = ZoneId.systemDefault()
     fun now() = System.currentTimeMillis()
