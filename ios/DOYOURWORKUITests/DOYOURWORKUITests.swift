@@ -52,14 +52,20 @@ final class DOYOURWORKUITests: XCTestCase {
     /// Whether `element` is there and can be tapped. While an alert is up nothing behind it can
     /// be, and asking XCTest then fails the test ("activation point invalid"), so don't ask.
     private func isOnScreen(_ element: XCUIElement) -> Bool {
-        guard element.exists else { return false }
+        // One snapshot, which throws rather than failing the test when the element has gone
+        // between looks (a lazy stack unloading it, a page sliding away).
+        guard let snap = try? element.snapshot() else { return false }
         let app = XCUIApplication()
-        if element.elementType != .alert, app.alerts.firstMatch.exists { return false }
+        if snap.elementType != .alert, app.alerts.firstMatch.exists { return false }
         // Off screen, or still sliding in or out, XCTest can't work out where to tap it and fails
         // the test for asking, so only ask about something inside the window.
-        let frame = element.frame
+        let frame = snap.frame
         guard !frame.isEmpty, app.windows.firstMatch.frame.insetBy(dx: 1, dy: 1).contains(CGPoint(x: frame.midX, y: frame.midY)) else { return false }
-        return element.isHittable
+        // Even then it can still be moving when XCTest asks, and XCTest records "activation point
+        // invalid" as a failure; that only means "not yet", and the callers ask again.
+        var hittable = false
+        XCTExpectFailure("still moving", options: .nonStrict()) { hittable = element.isHittable }
+        return hittable
     }
 
     /// Leaves a person's profile (and the bonus picker inside it), back to the pages, by its back
