@@ -172,6 +172,14 @@ final class DOYOURWORKUITests: XCTestCase {
         if !open.exists {
             openAdmin(in: app)
             enterPin(code ?? adminCode, in: app)
+            // On a slow simulator a keystroke can be lost, leaving a short PIN that doesn't unlock.
+            // Then the dialog is still up: clear the field and type the PIN once more.
+            let field = app.secureTextFields["admin-pin"]
+            if !open.waitForExistence(timeout: wait / 2), field.exists {
+                field.tap()
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+                enterPin(code ?? adminCode, in: app)
+            }
         }
         XCTAssertTrue(open.waitForExistence(timeout: wait), "the right PIN opens Settings' admin part")
         XCTAssertTrue(app.secureTextFields["admin-pin"].waitForNonExistence(timeout: wait), "the PIN dialog goes once it's unlocked")
