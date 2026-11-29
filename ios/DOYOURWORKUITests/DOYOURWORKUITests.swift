@@ -121,8 +121,9 @@ final class DOYOURWORKUITests: XCTestCase {
         func column() -> CGFloat {
             let width = app.frame.width
             guard width > 0 else { return 0.5 }
-            for guide in [element, app.buttons["page-feed"]] where guide.exists && !guide.frame.isEmpty {
-                return min(max(guide.frame.midX / width, 0.05), 0.95)
+            // One snapshot each, which throws rather than failing the test if it went between looks.
+            for guide in [element, app.buttons["page-feed"]] {
+                if let frame = try? guide.snapshot().frame, !frame.isEmpty { return min(max(frame.midX / width, 0.05), 0.95) }
             }
             return 0.5
         }
