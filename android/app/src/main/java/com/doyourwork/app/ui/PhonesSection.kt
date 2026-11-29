@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,12 +46,14 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * Admin → this phone → phones: add a phone with a QR code, join a family by scanning one, and see
- * or remove the family's phones (docs/design/encrypted-relay-join.md).
+ * Settings → admin settings → phones: add a phone with a QR code, join a family by scanning one,
+ * and see or remove the family's phones (docs/design/encrypted-relay-join.md). Every action goes
+ * through the admin gate.
  */
 @Composable
 fun PhonesSection(vm: AppViewModel) {
     val fb = LocalFeedback.current
+    val requireAdmin = LocalRequireAdmin.current
     val scope = rememberCoroutineScope()
     val linked by vm.relayLinked.collectAsState()
     var phones by remember { mutableStateOf<List<Pair<RelayDevice, Boolean>>?>(null) }
@@ -65,24 +67,23 @@ fun PhonesSection(vm: AppViewModel) {
 
     LaunchedEffect(linked, reload, adding) { if (linked && !adding) phones = vm.phones().getOrNull() }
 
-    Column(Modifier.padding(top = 8.dp)) {
-        SectionLabel("phones", padded = false)
-        Text(if (linked) "Shared with the family's phones, encrypted. Only this family's phones can read what's sent."
-            else "The family is only on this phone. Add a phone shares it: everything is encrypted on this phone before it's sent, and only phones that scan the code can read it.",
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Text("Phones", color = Ink, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+        Text(if (linked) "Shared with the family's phones, encrypted." else "Only on this phone. Add a phone to share it, encrypted.",
+            style = MaterialTheme.typography.labelMedium, color = Done, modifier = Modifier.padding(top = 4.dp))
         if (linked) {
             val list = phones
             if (list == null) Text("Can't list the phones right now.", style = MaterialTheme.typography.labelMedium, color = Done, modifier = Modifier.padding(top = 8.dp))
             else for ((d, mine) in list) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("${if (mine) "This phone" else "Phone"} · joined ${dates.format(Instant.ofEpochMilli(d.joinedAt))}", modifier = Modifier.weight(1f))
-                if (!mine) TextButton(onClick = { fb.tap(); removing = d }) { Text("Remove", color = Bad) }
+                Text("${if (mine) "This phone" else "Phone"} · joined ${dates.format(Instant.ofEpochMilli(d.joinedAt))}", color = Ink, modifier = Modifier.weight(1f))
+                if (!mine) TextButton(onClick = { fb.tap(); requireAdmin { removing = d } }) { Text("Remove", color = Bad) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-            OutlinedButton(onClick = { fb.tap(); adding = true }) { Text("Add a phone") }
-            if (!linked) OutlinedButton(onClick = { fb.tap(); join() }) { Text("Join with a code") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp).fillMaxWidth()) {
+            SoftButton("Add a phone", Modifier.weight(1f), onSurface = true) { fb.tap(); requireAdmin { adding = true } }
+            if (!linked) SoftButton("Join with a code", Modifier.weight(1f), onSurface = true) { fb.tap(); requireAdmin { join() } }
         }
-        if (linked) TextButton(onClick = { fb.tap(); deleting = true }) { Text("Delete this family from the server…", color = Bad) }
+        if (linked) TextButton(onClick = { fb.tap(); requireAdmin { deleting = true } }) { Text("Delete this family from the server…", color = Bad) }
     }
 
     if (deleting) AlertDialog(

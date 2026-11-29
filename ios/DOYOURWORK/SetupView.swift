@@ -125,7 +125,7 @@ struct SetupView: View {
             .font(.app(.footnote)).foregroundStyle(.secondary)
         Toggle("I do chores too", isOn: $adminPlays)
         if canBio {
-            Toggle("Face ID or Touch ID also opens Admin", isOn: $biometricUnlock)
+            Toggle("Face ID or Touch ID also unlocks admin changes", isOn: $biometricUnlock)
             Text("Only turn this on if this is your own device, not a player's.").font(.app(.footnote)).foregroundStyle(.secondary)
         }
         TermButton(label: "Next", enabled: adminReady) { fb.tap(); step = .players }.padding(.top, 4)

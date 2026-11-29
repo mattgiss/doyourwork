@@ -9,15 +9,10 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.window.layout.FoldingFeature
-import androidx.window.layout.WindowInfoTracker
 import com.doyourwork.app.ui.AppRoot
 import com.doyourwork.app.ui.DoYourWorkTheme
 import kotlinx.coroutines.delay
@@ -26,7 +21,6 @@ import kotlinx.coroutines.launch
 /** FragmentActivity because the biometric prompt needs one. */
 class MainActivity : FragmentActivity() {
     private val vm: AppViewModel by viewModels()
-    private var fold by mutableStateOf<FoldingFeature?>(null)
     // Whatever the answer, the reminders are set; Android just won't show them without a yes.
     private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -38,14 +32,6 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         takeTestIntent(intent)
-
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).collect { info ->
-                    fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
-                }
-            }
-        }
 
         // Sync on open and every 10 seconds while the app is on screen.
         lifecycleScope.launch {
@@ -61,7 +47,14 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        setContent { DoYourWorkTheme { AppRoot(vm, fold) } }
+        setContent { DoYourWorkTheme { AppRoot(vm) } }
+    }
+
+    // Admin changes lock again whenever the app leaves the screen, so a phone handed back to a
+    // kid (or picked up later) asks again. Folding or turning the phone isn't leaving.
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vm.lockAdmin()
     }
 
     // The day may have turned over while the app was away: bring the widgets up to date.

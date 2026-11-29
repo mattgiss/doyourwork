@@ -83,6 +83,10 @@ struct ChoreTile: View {
     var count = 1
     /// The picker, where a picked tile lights up (instead of a card, where a ticked tile goes dark).
     var picking = false
+    /// Taller on a card where some tiles carry Yes and No, so they all line up.
+    var minHeight: CGFloat = 70
+    /// Off where Yes and No sit in the tile's corner instead of the word (it's still read out).
+    var showsVerdict = true
     var onToggle: (() -> Void)? = nil
 
     var body: some View {
@@ -101,7 +105,7 @@ struct ChoreTile: View {
                 .lineLimit(3).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
             HStack(spacing: 6) {
-                if let verdict { Text(verdict.0).font(.app(.footnote)).fontWeight(.bold).foregroundStyle(lit ? palette.ink : verdict.1) }
+                if let verdict { if showsVerdict { Text(verdict.0).font(.app(.footnote)).fontWeight(.bold).foregroundStyle(lit ? palette.ink : verdict.1) } }
                 else { Text("\(minutes) min").font(.app(.footnote)).fontWeight(.semibold).foregroundStyle(lit ? palette.ink.opacity(0.85) : Color.done) }
                 Spacer(minLength: 0)
                 if escalLevel > 0 { Text(escalLevel == 1 ? "!" : "!!").font(.app(.callout)).fontWeight(.black).foregroundStyle(lit ? palette.ink : (escalLevel == 1 ? Theme.warn : Theme.bad)) }
@@ -110,7 +114,7 @@ struct ChoreTile: View {
             }
         }
         .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 70, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
         .background(lit ? palette.stops[0] : Color.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onTapGesture { if status == nil { onToggle?() } }

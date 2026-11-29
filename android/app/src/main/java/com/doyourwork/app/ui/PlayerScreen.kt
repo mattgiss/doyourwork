@@ -22,6 +22,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -110,8 +111,8 @@ fun DisplayNameDialog(player: Player, onDismiss: () -> Unit, onSave: (String) ->
  * Who this is, on a rounded card of the theme's main colour at the top of their profile: a back
  * chevron, their avatar with its border, their name (tap to rename) with their version and this
  * week's points, then their xp bar with the streak and what's left to the next version. On the
- * right, "Photo and border" and "Dare" (as text) when they apply. While daring or picking a bonus
- * round the name says so and the buttons go. As on iOS (`PlayerView`).
+ * right, "Photo and border", "Edit" (the person, through the admin gate) and "Dare" (as text) when
+ * they apply. While daring or picking a bonus round the name says so and the buttons go. As on iOS (`PlayerView`).
  */
 @Composable
 fun ProfileHeader(
@@ -125,6 +126,7 @@ fun ProfileHeader(
     daring: Boolean = false,
     onDare: (() -> Unit)?,
     onEditLook: (() -> Unit)?,
+    onEdit: (() -> Unit)? = null,
 ) {
     val shared by vm.store.state.collectAsState()
     val now = vm.now()
@@ -135,7 +137,7 @@ fun ProfileHeader(
     val fb = LocalFeedback.current
     val heat = Palette.HEAT
     val ink = heat.ink
-    Column(Modifier.padding(horizontal = Gap).padding(bottom = 4.dp).fillMaxWidth().clip(CardShape).background(heat.stops[0])
+    Column(Modifier.padding(horizontal = Gap).padding(top = Gap, bottom = 4.dp).fillMaxWidth().clip(CardShape).background(heat.stops[0])
         .padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.size(36.dp, 44.dp).clip(CircleShape).clickable(onClickLabel = "Back") { fb.tap(); onBack() }
@@ -155,6 +157,11 @@ fun ProfileHeader(
                     .clickable(onClickLabel = "Photo and border") { fb.tap(); onEditLook() }.semantics { contentDescription = "Photo and border" },
                     contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink, modifier = Modifier.size(19.dp))
+                }
+                if (onEdit != null) Box(Modifier.padding(start = 6.dp).height(40.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f))
+                    .clickable(onClickLabel = "Edit ${player.shownName}") { fb.tap(); onEdit() }.padding(horizontal = 14.dp)
+                    .testTag("edit-person"), contentAlignment = Alignment.Center) {
+                    Text("Edit", color = ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }
                 if (onDare != null) Box(Modifier.padding(start = 6.dp).height(40.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f))
                     .clickable(onClickLabel = "Dare ${player.shownName}") { fb.tap(); onDare() }.padding(horizontal = 14.dp)
@@ -206,6 +213,10 @@ fun PlayerScreen(
     var daring by rememberSaveable(player.id) { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
     if (naming) DisplayNameDialog(player, onDismiss = { naming = false }) { vm.setDisplayName(player.id, it); naming = false }
+    // "Edit": their names, chores, admin and code, on anyone's profile, once the admin gate lets it through.
+    var editing by remember { mutableStateOf(false) }
+    if (editing) MemberEditor(vm, player, onDismiss = { editing = false })
+    val requireAdmin = LocalRequireAdmin.current
     val fb = LocalFeedback.current
     val characters = remember(family) { vm.characters(family.players) }
     val character = characters[player.id]
@@ -222,7 +233,8 @@ fun PlayerScreen(
         // Leaving the bonus picker always needs a way back.
         ProfileHeader(vm, player, character, logs, bonus = bonusPicking,
             onBack = when { bonusPicking -> ({ bonusPicking = false }); daring -> ({ daring = false }); else -> onBack },
-            onName = { naming = true }, daring = daring, onDare = if (canDare) ({ daring = true }) else null, onEditLook = onEditLook)
+            onName = { naming = true }, daring = daring, onDare = if (canDare) ({ daring = true }) else null, onEditLook = onEditLook,
+            onEdit = { requireAdmin { editing = true } })
         when {
             daring && canDare -> DarePicker(vm, player, logs, hinge) { daring = false }
             card == null -> {
@@ -340,6 +352,7 @@ private fun CardRun(
     onBonus: () -> Unit,
 ) {
     val fb = LocalFeedback.current
+    val requireAdmin = LocalRequireAdmin.current
     val shared by vm.store.state.collectAsState()
     val rank = Engine.rank(vm.totalXp(player.id, logs, shared))
     // Celebrate the first time this screen shows a new version (approval may have happened elsewhere).
@@ -357,12 +370,22 @@ private fun CardRun(
     val keep = card.choreIds.indices.filter { card.choreIds[it] !in lost }
     val allChecked = keep.isNotEmpty() && keep.all { card.checked[it] }
     val total = card.minutes.sum()
+    // What an admin can judge here, chore by chore: "Yes" and "No" on each, and "Approve all N".
+    val waitingLogs = todays.filter { it.status == Status.PENDING && statusByChore[it.choreId] == Status.PENDING }.groupBy { it.choreId }
+    fun actionsFor(choreId: String): (@Composable RowScope.() -> Unit)? =
+        waitingLogs[choreId]?.let { l -> { ApproveButtons(vm, l, onLit = true) } }
+    // Tiles with buttons need more room; the rest of their grid matches so the rows line up.
+    fun heightFor(ids: List<String>) = if (ids.any { it in waitingLogs }) 116.dp else 92.dp
 
     TwoZone(
         hinge,
         top = {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Gap)) {
+                if (waitingLogs.size >= 2) SoftButton("Approve all ${waitingLogs.size}", Modifier.padding(top = 6.dp).testTag("approve-all-${player.id}")) {
+                    fb.tap(); requireAdmin { if (vm.approveAll(waitingLogs.values.flatten())) fb.levelUp() else fb.approve() }
+                }
                 SectionLabel("Today's card · ${Phrase.count(total, "minute")}", padded = false)
+                val cardHeight = if (card.submitted) heightFor(card.choreIds) else 92.dp
                 TileGrid(card.choreIds.indices.toList(), 2, gap = 8.dp) { i, m ->
                     val id = card.choreIds[i]
                     ChoreTile(
@@ -370,13 +393,16 @@ private fun CardRun(
                         escalLevel = card.escal.getOrElse(i) { 0 },
                         checked = card.checked[i], modifier = m,
                         status = if (card.submitted) statusByChore[id] ?: Status.PENDING else if (id in lost) TAKEN else null,
+                        height = cardHeight, actions = if (card.submitted) actionsFor(id) else null,
                         onToggle = { fb.tick(!card.checked[i]); vm.toggle(player, card, i) },
                     )
                 }
                 if (bonusLogs.isNotEmpty()) {
                     SectionLabel("Bonus round", padded = false)
+                    val bonusHeight = heightFor(bonusLogs.map { it.choreId })
                     TileGrid(bonusLogs, 2, gap = 8.dp) { l, m ->
-                        ChoreTile(l.choreName, Engine.choreMinutes(l, vm.store.poolById), 0, checked = true, modifier = m, status = statusByChore[l.choreId])
+                        ChoreTile(l.choreName, Engine.choreMinutes(l, vm.store.poolById), 0, checked = true, modifier = m, status = statusByChore[l.choreId],
+                            height = bonusHeight, actions = actionsFor(l.choreId))
                     }
                 }
                 // Kept off a card that's still being checked off, where it would only be in the way.

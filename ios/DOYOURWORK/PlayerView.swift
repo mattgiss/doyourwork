@@ -3,10 +3,12 @@ import DoYourWorkCore
 
 /// Someone's profile, opened from their family tile: their day (pick a card, check it off, submit,
 /// then optionally a bonus round). "Dare" turns it into their chores to dare, in place; on your own
-/// profile there's a way to change your look.
+/// profile there's a way to change your look. "Edit" (admin) changes who they are, and a chore that's
+/// waiting has its Yes and No right on its tile.
 struct PlayerView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
+    @EnvironmentObject var gate: AdminGate
     let player: Player
     /// Back to the family. Nil where there's nothing to go back to.
     var onBack: (() -> Void)?
@@ -18,6 +20,7 @@ struct PlayerView: View {
     @State private var daring = false
     @State private var editingDisplayName = false
     @State private var displayNameDraft = ""
+    @State private var editingMember = false
 
     var body: some View {
         let card = store.card(for: player.id)
@@ -78,6 +81,14 @@ struct PlayerView: View {
                             }
                             .accessibilityLabel("Dare \(store.shownName(player))").accessibilityIdentifier("dare-person")
                         }
+                        // On every profile, on every phone: admin is asked for when it's tapped.
+                        Button { fb.tap(); gate.requireAdmin { editingMember = true } } label: {
+                            Text("Edit").font(.app(.footnote)).fontWeight(.bold)
+                                .padding(.horizontal, 2)
+                                .padding(.horizontal, 12).frame(height: 40)
+                                .background(Palette.heat.ink.opacity(0.18), in: Capsule())
+                        }
+                        .accessibilityLabel("Edit \(store.shownName(player))").accessibilityIdentifier("edit-person")
                     }
                 }
                 CompactStats(rank: store.rank(player.id), streak: store.streak(player.id))
@@ -85,7 +96,7 @@ struct PlayerView: View {
             .foregroundStyle(Palette.heat.ink).tint(Palette.heat.ink)
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Palette.heat.stops[0], in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .padding(.horizontal, 16).padding(.bottom, 4)
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
 
             if daring && canDare {
                 DarePicker(target: player) { daring = false }
@@ -107,6 +118,7 @@ struct PlayerView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $editingMember) { MemberEditor(member: player).appChrome(store, fb) }
         .alert("Display name", isPresented: $editingDisplayName) {
             TextField("Anything you like", text: $displayNameDraft)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -191,6 +203,7 @@ private struct PickerView: View {
 private struct CardRunView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
+    @Environment(\.palette) private var palette
     let player: Player
     let card: Card
     let todays: [ChoreLog]
@@ -219,18 +232,26 @@ private struct CardRunView: View {
 
         // One gradient down the whole day: the card, then the bonus round, then anything rejected.
         let rows = card.choreIds.count + bonusLogs.count + (card.submitted ? rejectedExtras.count : 0)
+        // What's waiting for an admin today, by chore: those tiles get Yes and No, and the whole
+        // card grows a little so every tile in it stays the same height.
+        let waiting = card.submitted ? Self.waitingByChore(todays, statusByChore) : [:]
+        let tileHeight: CGFloat = waiting.isEmpty ? 70 : 104
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    if waiting.count > 1 {
+                        ApproveAllButton(playerId: player.id, logs: waiting.values.sorted { $0.timestamp < $1.timestamp }).padding(.top, 8)
+                    }
                     SectionLabel("Today's card · \(Phrase.count(card.minutes.reduce(0, +), "minute"))")
                     LazyVGrid(columns: ChoreTile.columns, spacing: 10) {
                     ForEach(Array(card.choreIds.enumerated()), id: \.element) { i, id in
                         ChoreTile(name: store.choreName(id), minutes: card.minutes[i],
-                                 escalLevel: i < card.escal.count ? card.escal[i] : 0, checked: card.checked[i],
+                                 escalLevel: waiting[id] == nil && i < card.escal.count ? card.escal[i] : 0, checked: card.checked[i],
                                  status: card.submitted ? (statusByChore[id] ?? Status.pending) : (lost.contains(id) ? ChoreTile.taken : nil),
-                                 index: i, count: rows) {
+                                 index: i, count: rows, minHeight: tileHeight, showsVerdict: waiting[id] == nil) {
                             fb.tick(!card.checked[i]); store.toggle(player, card, i)
                         }
+                        .overlay(alignment: .bottomTrailing) { approveButtons(waiting[id]) }
                     }
                     }
                     .padding(.horizontal, 16)
@@ -239,7 +260,8 @@ private struct CardRunView: View {
                         LazyVGrid(columns: ChoreTile.columns, spacing: 10) {
                         ForEach(Array(bonusLogs.enumerated()), id: \.element.id) { i, l in
                             ChoreTile(name: l.choreName, minutes: Engine.choreMinutes(l, pool: store.poolById), checked: true, status: statusByChore[l.choreId],
-                                     index: card.choreIds.count + i, count: rows)
+                                     index: card.choreIds.count + i, count: rows, minHeight: tileHeight, showsVerdict: waiting[l.choreId] == nil)
+                            .overlay(alignment: .bottomTrailing) { approveButtons(waiting[l.choreId]) }
                         }
                         }
                         .padding(.horizontal, 16)
@@ -316,6 +338,22 @@ private struct CardRunView: View {
         .fullScreenCover(isPresented: $snakeOpen, onDismiss: { store.puzzleTimeShown() }) {
             SnakeView(player: player).environmentObject(store).environmentObject(fb).font(.app(.body)).tint(Theme.accent)
         }
+    }
+
+    /// Yes and No in the corner of a waiting tile, in the lit tile's own colours.
+    @ViewBuilder private func approveButtons(_ log: ChoreLog?) -> some View {
+        if let log { ApproveButtons(log: log, ink: palette.ink, fill: palette.stops[0]).padding(8) }
+    }
+
+    /// Today's log still waiting for each chore that reads as waiting (the latest one, if it was
+    /// sent again after being turned down).
+    static func waitingByChore(_ todays: [ChoreLog], _ statusByChore: [String: String]) -> [String: ChoreLog] {
+        var out: [String: ChoreLog] = [:]
+        for l in todays where l.status == Status.pending && statusByChore[l.choreId] == Status.pending {
+            if let had = out[l.choreId], had.timestamp > l.timestamp { continue }
+            out[l.choreId] = l
+        }
+        return out
     }
 }
 

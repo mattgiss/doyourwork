@@ -1,8 +1,9 @@
 import XCTest
 
 /// Drives the real app in a simulator: setting a family up from nothing, a player's day from
-/// picking chores to submitting, the bonus round, the save surviving a relaunch, and the admin
-/// area. Screenshots are attached to the results.
+/// picking chores to submitting, the bonus round, the save surviving a relaunch, and admin (behind
+/// its PIN, on profiles, the feed, the family page and in Settings). Screenshots are attached to the
+/// results.
 ///
 /// The app is four pages swiped between, family · feed · chores · settings, under the heading
 /// (docs/design/whiteboard-redesign.md). The same tests run on an iPhone (one page at a time) and
@@ -140,41 +141,59 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(until(3) { self.isOnScreen(element) }, "\(element) should scroll into view")
     }
 
-    /// Opens the admin area from the settings page, without unlocking it. On a slow simulator the
-    /// tap on Admin, right after the page slides in, can be lost, so tap again while the code field
-    /// hasn't shown up.
+    /// Taps "Unlock" on Settings' "Admin settings" row, up to the admin PIN dialog, without
+    /// entering it. On a slow simulator the tap, right after the page slides in, can be lost, so tap
+    /// again while the PIN field hasn't shown up.
     private func openAdmin(in app: XCUIApplication) {
         go(to: "settings", in: app)
-        let admin = app.buttons["admin"]
-        let field = app.secureTextFields.firstMatch
+        let unlock = app.buttons["admin-unlock"]
+        let field = app.secureTextFields["admin-pin"]
         for _ in 0..<3 where !field.exists {
-            reveal(admin, in: app)
-            if admin.isHittable { admin.tap() }
+            reveal(unlock, in: app)
+            if isOnScreen(unlock) { unlock.tap() }
             _ = field.waitForExistence(timeout: wait / 3)
         }
-        XCTAssertTrue(field.exists, "Admin should open the code screen")
+        XCTAssertTrue(field.exists, "Unlock should ask for the admin PIN")
     }
 
-    /// Opens the admin area and unlocks it.
+    /// Types a PIN into the admin PIN dialog and taps its Unlock.
+    private func enterPin(_ code: String, in app: XCUIApplication) {
+        type(code, into: app.secureTextFields["admin-pin"])
+        app.buttons["admin-pin-unlock"].tap()
+    }
+
+    /// Opens Settings' admin part: unlocks it with the PIN, unless admin is unlocked already (then
+    /// it's open straight away).
     private func unlockAdmin(in app: XCUIApplication, code: String? = nil) {
-        openAdmin(in: app)
-        let field = app.secureTextFields.firstMatch
-        type(code ?? adminCode, into: field)
-        app.buttons["Unlock"].tap()
-        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: wait), "the right code opens the admin area")
+        go(to: "settings", in: app)
+        let open = app.buttons["add-chores"]
+        let unlock = app.buttons["admin-unlock"]
+        XCTAssertTrue(until(wait) { open.exists || unlock.exists }, "Settings should have its admin part")
+        if !open.exists {
+            openAdmin(in: app)
+            enterPin(code ?? adminCode, in: app)
+        }
+        XCTAssertTrue(open.waitForExistence(timeout: wait), "the right PIN opens Settings' admin part")
+        XCTAssertTrue(app.secureTextFields["admin-pin"].waitForNonExistence(timeout: wait), "the PIN dialog goes once it's unlocked")
     }
 
-    /// Opens one of the admin tabs. On a slow simulator the first tap, right as the sheet opens,
-    /// can be lost, so tap again until the tab is selected.
+    /// Scrolls Settings to one of its admin cards by its heading: "Chores", "Not doing chores",
+    /// "Phones", "Backup" or "This phone". The chore list makes the page long, so it goes in big
+    /// held drags (no fling) first, then settles with `reveal`.
     private func adminSection(_ name: String, in app: XCUIApplication) {
-        let tab = app.segmentedControls.firstMatch.buttons[name.prefix(1).uppercased() + name.dropFirst()]
-        XCTAssertTrue(tab.waitForExistence(timeout: wait))
-        for _ in 0..<5 where !tab.isSelected {
-            tab.tap()
-            let until = Date().addingTimeInterval(2)
-            while !tab.isSelected, Date() < until { Thread.sleep(forTimeInterval: 0.25) }
+        let heading = app.staticTexts[name]
+        XCTAssertTrue(heading.waitForExistence(timeout: wait), "Settings should have \(name)")
+        let height = app.frame.height, width = app.frame.width
+        for _ in 0..<20 where !isOnScreen(heading) {
+            guard let f = try? heading.snapshot().frame, height > 0, width > 0 else { break }
+            let below = f.midY > height / 2
+            let x = min(max(f.midX / width, 0.05), 0.95)
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: below ? 0.75 : 0.3))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: below ? 0.3 : 0.75))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.15)
+            Thread.sleep(forTimeInterval: 0.3)
         }
-        XCTAssertTrue(tab.isSelected, "the \(name) tab should open")
+        reveal(heading, in: app)
     }
 
     /// Saves the backup in the system's save panel under a name of its own and waits for the app to
@@ -390,7 +409,7 @@ final class DOYOURWORKUITests: XCTestCase {
         button.tap()
     }
 
-    /// Steps back once: out of the admin area, out of the bonus picker, or out of a profile.
+    /// Steps back once: out of the bonus picker, or out of a profile.
     private func goBack(in app: XCUIApplication) {
         let back = app.buttons.matching(NSPredicate(format: "label == 'Back'")).allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(back, "there should be a way back")
@@ -469,51 +488,76 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(relaunched.buttons["Pick some chores, or let me suggest some"].waitForExistence(timeout: wait))
     }
 
+    /// Approving is on the person's profile, on every phone, behind the admin PIN: a wrong PIN gets
+    /// nowhere, the right one approves, and for a few minutes after that it doesn't ask again. The
+    /// feed has the same Yes and No.
     func testAdminGateAndApprovals() {
         let app = launch(["-resetData", "-demoData"])
-        let code = app.secureTextFields.firstMatch
+        let pin = app.secureTextFields["admin-pin"]
+        let yes = app.buttons.matching(NSPredicate(format: "label == 'Approve this chore'"))
 
-        // A wrong code gets nowhere.
-        openAdmin(in: app)
-        type("definitely-not-it", into: code)
-        app.buttons["Unlock"].tap()
-        XCTAssertTrue(app.staticTexts["That code didn't match. Try again?"].waitForExistence(timeout: wait))
-        XCTAssertEqual(app.segmentedControls.count, 0, "a wrong code must not reach the approvals")
-        XCTAssertFalse(app.buttons["Approve this chore"].exists)
-        screenshot("09-admin-wrong-code", of: app)
-
-        // The admin's code opens it: sam's chores from today are waiting.
-        type(adminCode, into: code)
-        app.buttons["Unlock"].tap()
-        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: wait))
-        let approve = app.buttons["Approve this chore"].firstMatch
-        XCTAssertTrue(approve.waitForExistence(timeout: wait))
-        screenshot("09b-admin-approvals", of: app)
-        var approved = 0
-        // Each row redraws as it's judged, so give the next one a moment to appear.
-        while approve.waitForExistence(timeout: 2), approved < 30 { approve.tap(); approved += 1 }
-        XCTAssertGreaterThan(approved, 0)
-        XCTAssertTrue(app.staticTexts["Nothing's waiting for you. All caught up!"].waitForExistence(timeout: wait))
-
-        // Back on sam's card, everything reads approved.
-        goBack(in: app)
+        // sam's chores from today are waiting, each with its Yes.
         open("sam", in: app)
-        XCTAssertTrue(app.staticTexts["Everything's approved. Nice work!"].waitForExistence(timeout: wait))
+        XCTAssertTrue(yes.firstMatch.waitForExistence(timeout: wait), "sam's waiting chores have Yes on them")
+        let waiting = yes.count
+        XCTAssertGreaterThan(waiting, 2)
+        screenshot("09-profile-approvals", of: app)
+
+        // Yes asks for the PIN first. A wrong one gets nowhere.
+        tapOnceThere(yes.firstMatch)
+        XCTAssertTrue(pin.waitForExistence(timeout: wait), "Yes asks for the admin PIN")
+        enterPin("definitely-not-it", in: app)
+        XCTAssertTrue(app.staticTexts["That didn't match."].waitForExistence(timeout: wait))
+        XCTAssertTrue(pin.exists, "the PIN dialog stays open after a wrong PIN")
+        screenshot("09-admin-wrong-code", of: app)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(pin.waitForNonExistence(timeout: wait))
+        XCTAssertEqual(yes.count, waiting, "a wrong PIN must not approve anything")
+
+        // The admin's PIN approves it.
+        tapOnceThere(yes.firstMatch)
+        enterPin(adminCode, in: app)
+        XCTAssertTrue(pin.waitForNonExistence(timeout: wait))
+        XCTAssertTrue(until(wait) { yes.count == waiting - 1 }, "the right PIN approves the chore")
+
+        // Right after, the next Yes doesn't ask again.
+        tapOnceThere(yes.firstMatch)
+        XCTAssertFalse(pin.waitForExistence(timeout: 2), "unlocked, Yes doesn't ask again")
+        XCTAssertTrue(until(wait) { yes.count == waiting - 2 })
+
+        // The feed has the same buttons: turn one down there.
+        closeProfile(in: app)
+        go(to: "feed", in: app)
+        let no = app.buttons.matching(NSPredicate(format: "label == 'Turn down this chore'")).firstMatch
+        reveal(no, in: app)
+        no.tap()
+        XCTAssertFalse(pin.waitForExistence(timeout: 2), "still unlocked")
+        XCTAssertTrue(feedItem("sam", "turned down", in: app).waitForExistence(timeout: wait), "turned down from the feed")
+        screenshot("09b-feed-approvals", of: app)
+
+        // Back on sam's profile, the rest are approved one by one.
+        open("sam", in: app)
+        var approved = 0
+        // Each tile redraws as it's judged, so give the next one a moment to appear.
+        while yes.firstMatch.waitForExistence(timeout: 2), approved < 30 { tapOnceThere(yes.firstMatch); approved += 1; Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertEqual(approved, waiting - 3)
+        XCTAssertTrue(label(startingWith: "\(waiting - 1) approved and 1 turned down", in: app).waitForExistence(timeout: wait))
     }
 
-    /// The admin's code box is ready to type into as soon as the lock screen opens, and a day's
-    /// worth of one person's chores is approved with one tap.
+    /// A day's worth of one person's chores is approved with one tap on their profile, and the PIN
+    /// box is ready to type into as soon as it opens.
     func testApproveAllOfADayInOneTap() {
         let app = launch(["-resetData", "-demoData"])
-        openAdmin(in: app)
-        // No tap on the field first: it already has the keyboard.
-        app.typeText(adminCode + "\n")
-        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: wait), "the code typed straight away should unlock")
-        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Approve all'")).firstMatch
+        open("sam", in: app)
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Approve all' AND identifier BEGINSWITH 'approve-all-'")).firstMatch
         XCTAssertTrue(all.waitForExistence(timeout: wait), "sam has several chores waiting: there should be an approve-all")
         screenshot("09c-approve-all", of: app)
         all.tap()
-        XCTAssertTrue(app.staticTexts["Nothing's waiting for you. All caught up!"].waitForExistence(timeout: wait))
+        XCTAssertTrue(app.secureTextFields["admin-pin"].waitForExistence(timeout: wait))
+        // No tap on the field first: it already has the keyboard.
+        app.typeText(adminCode + "\n")
+        XCTAssertTrue(app.staticTexts["Everything's approved. Nice work!"].waitForExistence(timeout: wait), "the PIN typed straight away should approve them all")
+        XCTAssertFalse(app.buttons["Approve this chore"].exists)
     }
 
     /// A backup saved to Files brings the whole scoreboard back after erasing everything.
@@ -521,7 +565,7 @@ final class DOYOURWORKUITests: XCTestCase {
         let app = launch(["-resetData", "-demoData"])
         assertDemoHistory(in: app)
         unlockAdmin(in: app)
-        adminSection("device", in: app)
+        adminSection("Backup", in: app)
 
         // Save: the system's save panel, into "On My iPhone/iPad".
         let save = app.buttons["save-backup"]
@@ -534,8 +578,9 @@ final class DOYOURWORKUITests: XCTestCase {
         tapWhenReady(app.buttons["OK"], "the saved message's OK")
 
         // Erase, then restore from the first screen, as a new phone would.
+        adminSection("This phone", in: app)
         let erase = app.buttons["Erase everything…"]
-        XCTAssertTrue(erase.waitForExistence(timeout: wait))
+        reveal(erase, in: app)
         erase.tap()
         app.buttons["Erase players, chores and points"].tap()
         let restore = app.buttons["restore-backup"]
@@ -581,13 +626,14 @@ final class DOYOURWORKUITests: XCTestCase {
         assertDemoHistory(in: app)
         go(to: "family", in: app)
         XCTAssertTrue(playerTile("riley", in: app).waitForExistence(timeout: wait))
+        // Erasing locked admin again.
         unlockAdmin(in: app)
 
-        // Restoring over a scoreboard that's set up, from the admin area: it says so, and the
-        // admin area stays open with the scoreboard intact.
-        adminSection("device", in: app)
+        // Restoring over a scoreboard that's set up, from Settings: it says so, and Settings stays
+        // with the scoreboard intact.
+        adminSection("Backup", in: app)
         let again = app.buttons["restore-backup"]
-        XCTAssertTrue(again.waitForExistence(timeout: wait))
+        reveal(again, in: app)
         again.tap()
         XCTAssertTrue(file.waitForExistence(timeout: wait))
         file.tap()
@@ -598,7 +644,6 @@ final class DOYOURWORKUITests: XCTestCase {
         tapWhenReady(replaceHere, "Replace everything here")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Restored:'")).firstMatch.waitForExistence(timeout: wait))
         tapWhenReady(app.buttons["OK"], "the restored message's OK")
-        goBack(in: app)
         assertDemoHistory(in: app)
     }
 
@@ -611,7 +656,7 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: wait))
         XCTAssertTrue(app.staticTexts["Everything stays on this device."].exists)
         XCTAssertTrue(app.staticTexts["No accounts, no sign-in, no ads, no tracking."].exists)
-        XCTAssertFalse(app.buttons["admin"].exists)
+        XCTAssertFalse(app.buttons["admin-unlock"].exists)
         screenshot("20-setup-welcome", of: app)
         start.tap()
 
@@ -673,24 +718,28 @@ final class DOYOURWORKUITests: XCTestCase {
         screenshot("26-own-chores-picker", of: app)
         goBack(in: app)
 
-        // It's all still there after a restart, and the code chosen at setup opens the admin area.
+        // It's all still there after a restart, and the code chosen at setup unlocks admin.
         app.terminate()
         let relaunched = launch()
         go(to: "family", in: relaunched)
         XCTAssertTrue(playerTile("sam", in: relaunched).waitForExistence(timeout: wait))
         XCTAssertFalse(relaunched.buttons["Set up this device"].exists)
         unlockAdmin(in: relaunched)
-        goBack(in: relaunched)
     }
 
-    /// Admins add players, hand out admin rights and change the chore list.
+    /// Admins add people from the family page, change them from their profile, and change the chore
+    /// list in Settings. Admin locks again when the app goes to the background.
     func testAdminsChangePlayersAndChores() {
         let app = launch(["-resetData", "-demoFamily"])
-        unlockAdmin(in: app)
+        let pin = app.secureTextFields["admin-pin"]
 
-        // Add a player.
-        adminSection("players", in: app)
-        app.buttons["+ add player"].tap()
+        // Add a person: the family page's last tile, behind the PIN.
+        go(to: "family", in: app)
+        let add = app.buttons["add-person"]
+        reveal(add, in: app)
+        add.tap()
+        XCTAssertTrue(pin.waitForExistence(timeout: wait), "adding someone asks for the admin PIN")
+        enterPin(adminCode, in: app)
         let save = app.buttons["Save"]
         XCTAssertTrue(save.waitForExistence(timeout: wait))
         XCTAssertFalse(save.isEnabled, "a player needs a name")
@@ -700,44 +749,53 @@ final class DOYOURWORKUITests: XCTestCase {
         app.textFields["member-name"].typeText("antha")
         XCTAssertTrue(save.isEnabled)
         save.tap()
-        XCTAssertTrue(app.buttons["Edit samantha"].waitForExistence(timeout: wait))
+        XCTAssertTrue(playerTile("samantha", in: app).waitForExistence(timeout: wait))
 
-        // Make her an admin: that needs a code of her own.
-        app.buttons["Edit samantha"].tap()
+        // Make her an admin, from her profile's Edit: that needs a code of her own. Still
+        // unlocked, so it doesn't ask again.
+        open("samantha", in: app)
+        tapOnceThere(app.buttons["edit-person"])
+        XCTAssertFalse(pin.waitForExistence(timeout: 2), "still unlocked")
         flip(app.switches["Admin"])
         XCTAssertFalse(save.isEnabled, "an admin needs a code")
         type("1357", into: app.secureTextFields["member-code"])
         XCTAssertTrue(save.isEnabled)
         screenshot("27-admin-edit-player", of: app)
         save.tap()
-        XCTAssertTrue(app.buttons["Edit samantha"].waitForExistence(timeout: wait))
-        XCTAssertTrue(app.staticTexts["Admin · not playing"].exists, "pat runs the scoreboard without doing chores")
-        screenshot("28-admin-players", of: app)
+        XCTAssertTrue(save.waitForNonExistence(timeout: wait))
+        closeProfile(in: app)
 
-        // The last admin can't be removed, but a player can.
-        app.buttons["Edit pat"].tap()
+        // pat runs the scoreboard without doing chores, so pat is edited in Settings. The last
+        // admin couldn't be removed, but with two either can go.
+        unlockAdmin(in: app)
+        adminSection("Not doing chores", in: app)
+        let editPat = app.buttons["Edit pat"]
+        reveal(editPat, in: app)
+        editPat.tap()
         XCTAssertTrue(save.waitForExistence(timeout: wait))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove pat'")).firstMatch.exists, "with two admins, either can go")
         app.buttons["Cancel"].tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: wait))
 
         // Add a chore in plain words, then find it on the list.
-        adminSection("chores", in: app)
-        app.buttons["+ add chores"].tap()
+        adminSection("Chores", in: app)
+        tapOnceThere(app.buttons["add-chores"])
         type("feed the fish 2 minutes, make bed", into: app.textViews["chore-text"])
         app.buttons["Sort into chores"].tap()
-        let add = app.buttons["Add 1 chore"]
-        XCTAssertTrue(add.waitForExistence(timeout: wait), "make bed is already on the list, so only the fish is new")
-        add.tap()
+        let addOne = app.buttons["Add 1 chore"]
+        XCTAssertTrue(addOne.waitForExistence(timeout: wait), "make bed is already on the list, so only the fish is new")
+        addOne.tap()
         XCTAssertTrue(app.buttons["Edit feed the fish"].waitForExistence(timeout: wait))
-        XCTAssertTrue(app.staticTexts["28 chores. left undone, a chore takes longer the next time it's picked."].exists)
+        XCTAssertTrue(app.staticTexts["28 chores"].exists)
         screenshot("29-admin-chores", of: app)
 
-        // Out on the family page: the new player is there, and her code opens the admin area too.
-        goBack(in: app)
-        go(to: "family", in: app)
-        XCTAssertTrue(playerTile("samantha", in: app).waitForExistence(timeout: wait))
+        // Put away and picked up again, admin is locked; her code unlocks it too.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        go(to: "settings", in: app)
+        XCTAssertTrue(app.buttons["admin-unlock"].waitForExistence(timeout: wait), "going to the background locks admin")
         unlockAdmin(in: app, code: "1357")
-        goBack(in: app)
     }
 
     /// Everything the app holds can be wiped from inside it.
@@ -745,10 +803,11 @@ final class DOYOURWORKUITests: XCTestCase {
         let app = launch(["-resetData", "-demoData"])
         assertDemoHistory(in: app)
         unlockAdmin(in: app)
-        adminSection("device", in: app)
-        XCTAssertTrue(app.staticTexts["Your data"].waitForExistence(timeout: wait))
-        screenshot("30-admin-device", of: app)
-        app.buttons["Erase everything…"].tap()
+        adminSection("This phone", in: app)
+        let erase = app.buttons["Erase everything…"]
+        reveal(erase, in: app)
+        screenshot("30-admin-this-phone", of: app)
+        erase.tap()
         let confirm = app.buttons["Erase players, chores and points"]
         XCTAssertTrue(confirm.waitForExistence(timeout: wait))
         confirm.tap()
@@ -1174,14 +1233,15 @@ final class DOYOURWORKUITests: XCTestCase {
         }
         storeScreenshot("04-todays-card", of: app)
 
-        // 6. The admin area (from settings), with today's chores waiting for a yes or no.
-        unlockAdmin(in: app)
+        // 6. A profile with today's chores waiting for a yes or no.
+        open("dishwizard", in: app)
         XCTAssertTrue(app.buttons["Approve this chore"].firstMatch.waitForExistence(timeout: wait))
         storeScreenshot("06-approvals", of: app)
 
         // 5. A household's own chores, said in a sentence and sorted into a list.
-        adminSection("chores", in: app)
-        app.buttons["+ add chores"].tap()
+        unlockAdmin(in: app)
+        adminSection("Chores", in: app)
+        tapOnceThere(app.buttons["add-chores"])
         type("Wash the car, walk the dog for 15 minutes, feed the fish and tidy the playroom. Clean out the fridge", into: app.textViews["chore-text"])
         app.buttons["Sort into chores"].tap()
         XCTAssertTrue(app.buttons["Add 5 chores"].waitForExistence(timeout: wait))
@@ -1229,11 +1289,10 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(isOnScreen(playerTile("riley", in: app)))
         XCTAssertFalse(playerTile("riley", in: app).isSelected, "nobody's highlighted with no profile open")
 
-        // The admin area opens from settings, over everything, and closing it returns there.
-        openAdmin(in: app)
-        screenshot("ipad-03-admin-area", of: app)
-        goBack(in: app)
-        XCTAssertTrue(until(wait) { app.buttons["page-settings"].isSelected })
+        // Admin is part of Settings, on the right, with the family still on the left.
+        unlockAdmin(in: app)
+        screenshot("ipad-03-admin-settings", of: app)
+        XCTAssertTrue(app.buttons["page-settings"].isSelected)
         XCTAssertTrue(isOnScreen(playerTile("riley", in: app)))
 
         // Turned sideways it's still two panes on the same screen.
@@ -1300,13 +1359,11 @@ final class DOYOURWORKUITests: XCTestCase {
 
     // MARK: Phones
 
+    /// Settings' admin part, unlocked, scrolled to its Phones card.
     private func phonesSection(in app: XCUIApplication) {
         unlockAdmin(in: app)
-        adminSection("device", in: app)
-        // Right after a join the family is still arriving and the admin area can redraw under the
-        // first tap; tap Device again if the section hasn't shown.
-        if !app.staticTexts["Phones"].waitForExistence(timeout: 5) { adminSection("device", in: app) }
-        XCTAssertTrue(app.staticTexts["Phones"].waitForExistence(timeout: wait))
+        adminSection("Phones", in: app)
+        reveal(app.buttons["Add a phone"], in: app)
     }
 
     private func label(startingWith text: String, in app: XCUIApplication) -> XCUIElement {
@@ -1334,10 +1391,10 @@ final class DOYOURWORKUITests: XCTestCase {
         phonesSection(in: app)
         app.buttons["Join with a code"].tap()
         app.buttons["Scan the code"].tap()
-        // The other phone's family (jules and kai) replaces the demo one (riley and sam). The
-        // admin area closes on its own, back on settings.
+        // The other phone's family (jules and kai) replaces the demo one (riley and sam), and the
+        // app is back on its pages.
         // page-feed, as on a wide screen the family is a pane of its own with no page button.
-        XCTAssertTrue(until(wait) { self.isOnScreen(app.buttons["page-feed"]) }, "the admin area should close once the family has joined")
+        XCTAssertTrue(until(wait) { self.isOnScreen(app.buttons["page-feed"]) }, "the pages should be back once the family has joined")
         go(to: "family", in: app)
         XCTAssertTrue(playerTile("jules", in: app).waitForExistence(timeout: wait))
         XCTAssertTrue(playerTile("kai", in: app).waitForExistence(timeout: wait))
@@ -1358,7 +1415,6 @@ final class DOYOURWORKUITests: XCTestCase {
         tapOnceThere(app.buttons["Add a phone"])
         tapOnceThere(app.buttons["Done"])
         XCTAssertTrue(label(startingWith: "This phone · joined", in: app).waitForExistence(timeout: wait))
-        goBack(in: app)
         go(to: "family", in: app)
         let riley = app.buttons.matching(NSPredicate(format: "label == 'riley' AND NOT (identifier BEGINSWITH 'tile-')")).firstMatch
         reveal(riley, in: app)
@@ -1429,7 +1485,6 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: wait))
         XCTAssertTrue(app.buttons["Join with a code"].exists)
         screenshot("42-deleted-from-server", of: app)
-        goBack(in: app)
         go(to: "family", in: app)
         XCTAssertTrue(playerTile("riley", in: app).waitForExistence(timeout: wait), "the family stays on this phone")
 

@@ -17,6 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
@@ -34,7 +38,8 @@ import com.doyourwork.app.model.Player
 /**
  * The family page: the people who do chores as tiles, in family order, as big as the page allows
  * (see FamilyGrid). A tile is their avatar with its border, their name, and their streak; tapping it
- * opens their profile. Below, on a linked phone, whose phone this is (or the question, until it's answered).
+ * opens their profile, and it says how many of their chores wait for an admin. Last, "Add a person"
+ * (through the admin gate). Below, on a linked phone, whose phone this is (or the question, until it's answered).
  */
 @Composable
 fun FamilyPage(
@@ -48,6 +53,9 @@ fun FamilyPage(
     modifier: Modifier = Modifier,
 ) {
     val fb = LocalFeedback.current
+    val requireAdmin = LocalRequireAdmin.current
+    var adding by remember { mutableStateOf(false) }
+    if (adding) MemberEditor(vm, null, onDismiss = { adding = false })
     val linked by vm.relayLinked.collectAsState()
     val now = vm.now()
     val characters = vm.characters(players)
@@ -57,16 +65,21 @@ fun FamilyPage(
         // (FamilyGrid), leaving room below for "whose phone" on a linked phone. As on iOS.
         val bottom = LocalPageBottom.current
         val below = if (linked) 64.dp else 0.dp
-        val layout = FamilyGrid.layout(players.size, (maxWidth - 32.dp).value.toDouble(),
-            (maxHeight - 16.dp - bottom - below).value.toDouble())
+        // One more tile than people: "Add a person" goes at the end.
+        val layout = FamilyGrid.layout(players.size + 1, (maxWidth - Gap * 2).value.toDouble(),
+            (maxHeight - Gap * 2 - bottom - below).value.toDouble())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = layout.scrolls)
-            .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 8.dp + bottom), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (players.isEmpty()) Text("Nobody's doing chores yet. An admin can add people in Settings, under Admin.", color = Done)
+            .padding(horizontal = Gap).padding(top = Gap, bottom = Gap + bottom), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (players.isEmpty()) Text("Nobody's here yet. Add someone to get started.", color = Done)
             val gap = FamilyGrid.GAP.toFloat().dp
+            val waiting = waitingByPlayer(logs, vm.today(), vm.zone)
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                for (row in players.chunked(layout.columns)) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    for (p in row) FamilyTile(p, characters[p.id], Engine.streak(p.id, logs, now, vm.zone), selected = p.id == selectedId,
-                        layout = layout) { fb.tap(); onPick(p) }
+                for (row in (players.map { it as Player? } + null).chunked(layout.columns)) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (p in row) {
+                        if (p == null) AddPersonTile(layout, Modifier.testTag("add-person")) { fb.tap(); requireAdmin { adding = true } }
+                        else FamilyTile(p, characters[p.id], Engine.streak(p.id, logs, now, vm.zone), selected = p.id == selectedId,
+                            layout = layout, waiting = waiting[p.id] ?: 0) { fb.tap(); onPick(p) }
+                    }
                 }
             }
 

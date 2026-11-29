@@ -8,13 +8,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -127,16 +127,21 @@ class StoreScreenshotsTest {
             repeat(2) { i -> rule.onAllNodes(checkbox)[i].performClick(); rule.waitForIdle() }
             shot("04-todays-card")
 
-            // 6. The admin area, with today's chores waiting for a yes or no.
+            // 6. Approving on someone's profile: today's chores waiting for a yes or no. The first
+            // "Yes" asks for the admin PIN; once it's in, one is approved and the rest still wait.
             back()
-            page("Settings")
-            tap("Admin")
+            tapTile("dishwizard")
+            check(rule.onAllNodes(hasTestTag("approve-all-3")).fetchSemanticsNodes().isNotEmpty()) { "dishwizard's waiting day offers Approve all" }
+            tap("Yes")
             rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("2468")
             tap("Unlock")
             shot("06-approvals")
 
-            // 5. A household's own chores, said in a sentence and sorted into a list.
-            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Add chores"))
+            // 5. A household's own chores, said in a sentence and sorted into a list, from the admin
+            // settings (open without asking again: it was unlocked a moment ago).
+            back()
+            page("Settings")
+            rule.onAllNodes(hasClickAction() and hasText("Add chores")).onFirst().performScrollTo()
             tap("Add chores")
             rule.onAllNodes(hasSetTextAction()).onFirst()
                 .performTextInput("Wash the car, walk the dog for 15 minutes, feed the fish and tidy the playroom. Clean out the fridge")

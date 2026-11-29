@@ -117,10 +117,13 @@ struct GroupCard<Content: View>: View {
 
 // MARK: - family
 
-/// Everyone who does chores, as photo tiles. Tapping one opens their chores.
+/// Everyone who does chores, as photo tiles. Tapping one opens their chores. The last tile adds
+/// someone (admin).
 struct FamilyPage: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
+    @EnvironmentObject var gate: AdminGate
+    @State private var adding = false
     /// Highlighted on a wide screen, where their day is open beside this.
     var selectedId: String?
     let onPick: (Player) -> Void
@@ -130,17 +133,19 @@ struct FamilyPage: View {
             // As big as the page allows: one person fills it, and the tiles shrink as more join
             // (`FamilyGrid`), leaving room below for "whose phone" on a linked phone.
             let below: CGFloat = store.isLinked ? 64 : 0
-            let layout = FamilyGrid.layout(count: store.players.count, width: Double(geo.size.width - 32),
+            // Room for "Add a person" after everyone.
+            let layout = FamilyGrid.layout(count: store.players.count + 1, width: Double(geo.size.width - 32),
                                            height: Double(geo.size.height - 16 - below))
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if store.players.isEmpty {
-                        Text("Nobody's doing chores yet. An admin can add people in Settings, under Admin.")
+                        Text("Nobody's here yet. Add someone to get started.")
                             .font(.app(.callout)).foregroundStyle(Color.done)
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(layout.tileWidth), spacing: FamilyGrid.gap), count: layout.columns),
                               spacing: FamilyGrid.gap) {
                         ForEach(store.players) { p in tile(p, layout) }
+                        addTile(layout)
                     }
                     if store.isLinked { WhosePhone() }
                 }
@@ -149,10 +154,37 @@ struct FamilyPage: View {
             .scrollDisabled(!layout.scrolls)
             .scrollBounceBehavior(.basedOnSize)
         }
+        .sheet(isPresented: $adding) { MemberEditor(member: nil).appChrome(store, fb) }
+    }
+
+    /// "Add a person": the same shape as everyone's tile, a plus where the face would be.
+    private func addTile(_ layout: FamilyGrid.Layout) -> some View {
+        let a = CGFloat(layout.avatar)
+        let scale = min(1.8, max(1, a / 110))
+        return Button { fb.tap(); gate.requireAdmin { adding = true } } label: {
+            VStack(spacing: 6 * scale) {
+                Image(systemName: "plus").font(.system(size: max(28, a * 0.3), weight: .bold)).foregroundStyle(Color.done)
+                    .frame(width: a * 0.6, height: a * 0.6)
+                    .background(Color.appBackground.opacity(ThemeStore.shared.isGlass ? 0.35 : 1), in: Circle())
+                Text("Add a person").font(.app(fixedSize: 15 * scale, weight: .bold)).foregroundStyle(Color.done)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 6)
+            .frame(width: layout.tileWidth, height: layout.tileHeight)
+            .panel(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(BandPress())
+        .accessibilityLabel("Add a person")
+        .accessibilityIdentifier("add-person")
     }
 
     private func tile(_ p: Player, _ layout: FamilyGrid.Layout) -> some View {
         let streak = store.streak(p.id)
+        // Sent in and not looked at yet, over the feed's week (where the earlier ones are approved),
+        // so an admin can see who has something waiting. As on Android.
+        let since = store.calendar.date(byAdding: .day, value: -6, to: store.calendar.startOfDay(for: Date()))!
+        let waiting = store.logs.filter { $0.playerId == p.id && $0.status == Status.pending && $0.timestamp >= since }.count
         let on = p.id == selectedId
         let a = CGFloat(layout.avatar)
         // The name and streak grow with the tile, within limits.
@@ -163,6 +195,11 @@ struct FamilyPage: View {
                 Text(store.shownName(p)).font(.app(fixedSize: 15 * scale, weight: .bold)).foregroundStyle(Color.appText)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 StreakBadge(streak: streak).scaleEffect(scale).frame(height: 18 * scale)
+                if waiting > 0 {
+                    Text("\(waiting) waiting").font(.app(fixedSize: 12 * min(scale, 1.4), weight: .bold)).foregroundStyle(Palette.heat.ink)
+                        .padding(.horizontal, 8).padding(.vertical, 2).background(Palette.heat.stops[0], in: Capsule())
+                        .lineLimit(1)
+                }
             }
             .padding(.horizontal, 6)
             .frame(width: layout.tileWidth, height: layout.tileHeight)
@@ -172,7 +209,7 @@ struct FamilyPage: View {
         }
         .buttonStyle(BandPress())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(store.shownName(p)), \(streak)-day streak")
+        .accessibilityLabel("\(store.shownName(p)), \(streak)-day streak" + (waiting > 0 ? ", \(waiting) waiting" : ""))
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("tile-\(p.id)")
     }
@@ -299,7 +336,10 @@ struct FeedPage: View {
                 default: ("waiting", Color.done)
                 }
                 let when = Phrase.when(l.timestamp, today: Date(), calendar: store.calendar)
-                row(p, sentence(store.shownName(p), " \(Phrase.did(store.choreName(l.choreId))) \(when)."), bolt: false) {
+                // Still waiting: Yes and No right on the row. The profile only has today, so this is
+                // where an earlier day's waiting chores get looked at.
+                row(p, sentence(store.shownName(p), " \(Phrase.did(store.choreName(l.choreId))) \(when)."), bolt: false,
+                    waiting: l.status == Status.pending ? l : nil) {
                     Text(l.timestamp.formatted(date: .omitted, time: .shortened)).foregroundStyle(Color.done)
                     Text(word).foregroundStyle(color)
                 }
@@ -329,22 +369,26 @@ struct FeedPage: View {
         }
     }
 
-    private func row<Detail: View>(_ p: Player, _ text: Text, bolt: Bool, @ViewBuilder detail: () -> Detail) -> some View {
+    private func row<Detail: View>(_ p: Player, _ text: Text, bolt: Bool, waiting: ChoreLog? = nil, @ViewBuilder detail: () -> Detail) -> some View {
         HStack(spacing: 10) {
-            AvatarView(player: p, size: 52, showsBorder: false).frame(width: 40, height: 40).offset(y: -4)
-            VStack(alignment: .leading, spacing: 2) {
-                text.font(.app(.callout)).foregroundStyle(Color.appText).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 6) {
-                    if bolt { Image(systemName: "bolt.fill").foregroundStyle(Palette.heat.stops[0]) }
-                    detail()
+            HStack(spacing: 10) {
+                AvatarView(player: p, size: 52, showsBorder: false).frame(width: 40, height: 40).offset(y: -4)
+                VStack(alignment: .leading, spacing: 2) {
+                    text.font(.app(.callout)).foregroundStyle(Color.appText).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 6) {
+                        if bolt { Image(systemName: "bolt.fill").foregroundStyle(Palette.heat.stops[0]) }
+                        detail()
+                    }
+                    .font(.app(.footnote)).fontWeight(.semibold)
                 }
-                .font(.app(.footnote)).fontWeight(.semibold)
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            // Read as one line, with the buttons beside it kept apart so they can be pressed.
+            .accessibilityElement(children: .combine)
+            if let waiting { ApproveButtons(log: waiting, ink: Color.appText, fill: Color.appBackground) }
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .panel(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 
     /// The start of the day a dare is for (its day is written yyyy-MM-dd).

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -77,13 +78,12 @@ val Pacifico = FontFamily(Font(R.font.pacifico, FontWeight.Normal))
 /** The heat gradient the heading is filled with, left to right. */
 private val HeadingHeat = listOf(Color(0xFFFF3B2F), Color(0xFFE2751C), Color(0xFFEDB82A))
 
-/** "doyourwork" in Pacifico, filled with the heat gradient, over a thin rule in the muted colour. Stays put while the pages move. */
+/** "doyourwork" in Pacifico, filled with the heat gradient. Stays put while the pages move. */
 @Composable
 fun Heading(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("doyourwork", style = TextStyle(fontFamily = Pacifico, fontSize = 34.sp, brush = Brush.horizontalGradient(HeadingHeat)),
             maxLines = 1, modifier = Modifier.semantics { contentDescription = "DOYOURWORK" })
-        Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(1.dp).background(Done.copy(alpha = 0.6f)))
     }
 }
 
@@ -188,11 +188,12 @@ fun StreakBadge(streak: Int, modifier: Modifier = Modifier, color: Color = Ink) 
 
 /**
  * Someone on the family page: their avatar with its border, their shown name and their streak
- * (everyone shows one, so they line up). [selected] outlines the tile, for the person open beside it on a wide screen.
+ * (everyone shows one, so they line up), and "N waiting" while chores of theirs wait for an admin.
+ * [selected] outlines the tile, for the person open beside it on a wide screen.
  */
 @Composable
 fun FamilyTile(player: Player, character: PlayerCharacter?, streak: Int, selected: Boolean, layout: FamilyGrid.Layout,
-               modifier: Modifier = Modifier, onClick: () -> Unit) {
+               modifier: Modifier = Modifier, waiting: Int = 0, onClick: () -> Unit) {
     val avatar = layout.avatar.toFloat()
     // The name and streak grow with the tile, within limits.
     val scale = (avatar / 110f).coerceIn(1f, 1.8f)
@@ -207,6 +208,23 @@ fun FamilyTile(player: Player, character: PlayerCharacter?, streak: Int, selecte
         FitText(player.shownName, style = MaterialTheme.typography.titleSmall.copy(fontSize = (15 * scale).sp, textAlign = TextAlign.Center),
             fontWeight = FontWeight.Bold, color = Ink)
         Box(Modifier.height((18 * scale).dp), contentAlignment = Alignment.Center) { StreakBadge(streak, Modifier.scale(scale)) }
+        if (waiting > 0) Text("$waiting waiting", color = Themes.current.main, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall,
+            maxLines = 1)
+    }
+}
+
+/** The last tile on the family page: "+" and "Add a person", the same shape as the people's. Through the admin gate. */
+@Composable
+fun AddPersonTile(layout: FamilyGrid.Layout, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val scale = (layout.avatar.toFloat() / 110f).coerceIn(1f, 1.8f)
+    Column(
+        modifier.size(layout.tileWidth.toFloat().dp, layout.tileHeight.toFloat().dp).panel(TileShape).clip(TileShape)
+            .clickable(onClickLabel = "add a person", onClick = onClick).padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((2 * scale).dp, Alignment.CenterVertically),
+    ) {
+        Text("+", color = Done, fontWeight = FontWeight.Light, fontSize = (44 * scale).sp)
+        FitText("Add a person", style = MaterialTheme.typography.titleSmall.copy(fontSize = (15 * scale).sp, textAlign = TextAlign.Center),
+            fontWeight = FontWeight.Bold, color = Done)
     }
 }
 
@@ -234,7 +252,7 @@ fun WhoPicker(players: List<Player>, characters: Map<String, PlayerCharacter>, o
         Column {
             Text(title, color = Ink, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(bottom = Gap))
-            if (players.isEmpty()) Text("Nobody's playing yet. An admin can add players in Settings, under Admin.", color = Done)
+            if (players.isEmpty()) Text("Nobody's here yet. Add someone to get started.", color = Done)
             TileGrid(players, across, gap = 8.dp) { p, m ->
                 Column(
                     m.panel(TileShape).clip(TileShape).clickable(onClickLabel = "pick ${p.shownName}") { fb.tap(); onPick(p) }
@@ -265,6 +283,10 @@ fun ChoreTile(
     status: String? = null,
     picking: Boolean = false,
     faded: Boolean = false,
+    /** Taller tiles, for a grid where some carry [actions]: rows line up. */
+    height: Dp = 92.dp,
+    /** Shown in place of the verdict: "Yes" and "No" on a chore that's waiting. */
+    actions: (@Composable RowScope.() -> Unit)? = null,
     onToggle: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
@@ -285,13 +307,14 @@ fun ChoreTile(
     } else Modifier.semantics(mergeDescendants = true) { contentDescription = "$name, ${verdict?.first ?: "${minutes} minutes"}" }
     Column(
         (if (lit) modifier.clip(TileShape).background(palette.stops[0]) else modifier.panel(TileShape).clip(TileShape)).then(action)
-            .alpha(if (faded) 0.45f else 1f).height(92.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+            .alpha(if (faded) 0.45f else 1f).height(height).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
             color = if (lit || picking || status == "rejected") ink else Done, textDecoration = if (struck) TextDecoration.LineThrough else null)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (verdict != null) Text(verdict.first, color = verdict.second ?: quiet, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+            if (actions != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = actions)
+            else if (verdict != null) Text(verdict.first, color = verdict.second ?: quiet, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f))
             else Text("${minutes}m", color = quiet, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             if (badge.isNotEmpty()) Text(badge, fontWeight = FontWeight.Black, color = if (lit) palette.ink else if (escalLevel == 1) Warn else Bad)

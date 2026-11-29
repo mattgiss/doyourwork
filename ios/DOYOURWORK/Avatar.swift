@@ -125,7 +125,7 @@ enum PhotoCache {
 }
 
 /// The heading over every page: "doyourwork" in Pacifico, the lettering of the app's icon, filled
-/// with its heat colours, over a thin rule.
+/// with its heat colours.
 struct LogoHeading: View {
     static let gradient = LinearGradient(colors: [.hex(0xFF3B2F), .hex(0xE2751C), .hex(0xEDB82A)], startPoint: .leading, endPoint: .trailing)
 
@@ -137,7 +137,6 @@ struct LogoHeading: View {
                 .padding(.horizontal, 8)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityLabel("DOYOURWORK")
-            Rectangle().fill(Color.done.opacity(0.6)).frame(height: 1.5).padding(.horizontal, 40)
         }
         .padding(.top, 2).padding(.bottom, 6)
     }

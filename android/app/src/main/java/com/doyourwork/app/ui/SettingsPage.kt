@@ -47,12 +47,11 @@ import com.doyourwork.app.AppViewModel
 import com.doyourwork.app.engine.Borders
 import com.doyourwork.app.model.ChoreLog
 import com.doyourwork.app.model.Player
-import com.doyourwork.app.model.Status
 import com.doyourwork.app.sync.LocalEntry
 
 /**
  * The settings page, as rounded cards: the profile of the person on chores (photo, character,
- * name), their borders, the look of this phone, the admin area and what this is.
+ * name), their borders, the look of this phone, the admin settings and what this is.
  */
 @Composable
 fun SettingsPage(
@@ -65,7 +64,6 @@ fun SettingsPage(
     onPick: (Player) -> Unit,
     /** "Switch person": ask whose profile again, even on a phone that's someone's. */
     onSwitch: () -> Unit,
-    onAdmin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val fb = LocalFeedback.current
@@ -118,17 +116,8 @@ fun SettingsPage(
             }
         }
 
-        // 4. Admin: approvals, players, chores and the device settings, behind an admin's code.
-        val waiting = logs.count { it.status == Status.PENDING }
-        Row(
-            Modifier.fillMaxWidth().panel(CardShape).clip(CardShape).clickable(onClickLabel = "open the admin area") { fb.tap(); onAdmin() }
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Admin", color = Ink, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (waiting > 0) Text("$waiting waiting", color = Themes.current.main, fontWeight = FontWeight.Bold)
-            Text("  ›", color = Done, fontWeight = FontWeight.Bold)
-        }
+        // 4. Admin settings: open on an admin's phone or while unlocked, otherwise a row to unlock them.
+        AdminSettings(vm)
 
         // 5. About.
         RoundCard {

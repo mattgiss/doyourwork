@@ -45,7 +45,7 @@ import com.doyourwork.app.model.Chore
 
 /**
  * First run: who's in charge, who's playing, what needs doing. The same steps as iOS. The family
- * then exists on this phone and nowhere else, until Admin → Phones → "Add a phone" shares it,
+ * then exists on this phone and nowhere else, until Settings → admin settings → Phones → "Add a phone" shares it,
  * encrypted. "Join a family" is for a new phone joining a family that's already on another phone.
  */
 @Composable
@@ -121,11 +121,11 @@ fun SetupScreen(vm: AppViewModel) {
                     CodeField(code, "Admin code (${AdminCode.MIN_LENGTH} or more)") { code = it }
                     CodeField(codeAgain, "The same code again") { codeAgain = it }
                     if (problem != null) Text(problem, color = Bad, style = MaterialTheme.typography.labelMedium)
-                    Muted(if (linked) "Keep the code from the players. It opens Admin on every phone in the family."
+                    Muted(if (linked) "Keep the code from the players. It unlocks admin changes on every phone in the family."
                         else "Keep the code from the players. It isn't stored anywhere but this phone, so nobody can look it up for you. If it's forgotten, the way back in is to erase the app's data and start a new scoreboard.")
                     SwitchRow("I do chores too", adminPlays) { adminPlays = it }
                     if (canBio) {
-                        SwitchRow("Fingerprint or face also opens Admin", bio) { bio = it }
+                        SwitchRow("Fingerprint or face also unlocks admin changes", bio) { bio = it }
                         Muted("Only turn this on if this is your own phone, not a player's.")
                     }
                     TermButton("Next", enabled = ready) { fb.tap(); step = 2 }

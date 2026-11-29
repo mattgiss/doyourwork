@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
@@ -103,7 +104,7 @@ fun feedDoing(playerIds: List<String>, cards: Map<String, Card>, today: LocalDat
 /**
  * The feed page: what everyone has done
  * this week, grouped by day: each day's dares, then (today) what people are doing, then the chores
- * sent. Everything reads as a sentence, the name in bold.
+ * sent. Everything reads as a sentence, the name in bold. A chore that's waiting has "Yes" and "No".
  */
 @Composable
 fun FeedPage(
@@ -174,6 +175,11 @@ fun FeedPage(
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         Text("  " + feedStatus(l.status), color = when (l.status) { Status.APPROVED -> Good; Status.REJECTED -> Bad; else -> Done },
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        // The feed reaches back a week, so it's where an earlier day's waiting chores are judged.
+                        if (l.status == Status.PENDING) {
+                            Spacer(Modifier.weight(1f))
+                            ApproveButtons(vm, listOf(l), onLit = false, Modifier.padding(top = 4.dp))
+                        }
                     }
                 }
             }

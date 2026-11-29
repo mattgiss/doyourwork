@@ -154,9 +154,11 @@ Rounded cards, top to bottom:
    - Three buttons side by side, one lit: **Dark** (a moon), **Light** (a sun), **Glass** (a
      drop). See Appearance.
    - Theme (the existing theme picker) and sound on/off.
-4. **Admin.** One row, "Admin", with "N waiting" when chores are waiting for approval. It opens
-   the existing admin area (code, or Face ID / fingerprint), which keeps approvals, players, chores
-   and the device settings.
+4. **Admin settings.** Open on an admin's phone (or while unlocked); elsewhere one row, "Admin
+   settings" with "Unlock". Open, under a small "Admin settings" heading, as cards: whose phone this
+   is (linked phones, "Change"), chores ("N chores", "Add chores", each with "Edit"), phones, backup,
+   and this phone (evening reminder, unlock with Face ID / fingerprint, reset or erase). See "Admin,
+   in place".
 5. **About.** Sync status on a linked phone ("Everything here stays on this device." otherwise) and
    the version.
 
@@ -176,12 +178,35 @@ band colours don't change; the background, text and surfaces do:
   the theme's muted colour at 45% from the bottom left.
 - The status bar and system controls follow: light in Light, dark otherwise.
 
+### Admin, in place
+
+There is no admin screen. Each admin action sits where it belongs, shown on every phone, and asks
+when it's used, like a dare is made from the person's profile:
+
+- **The gate.** Face ID / Touch ID / fingerprint when this phone has it turned on, otherwise (or on
+  "Use PIN") an "Admin PIN" dialog that takes any admin's code, letters allowed. Once through, admin
+  stays unlocked for five minutes, then locks; it also locks when the app leaves the screen and when
+  the scoreboard is erased. A family with no admin codes isn't asked.
+- **Approving.** A waiting chore on a person's profile or in the feed has "Yes" and "No" in place of
+  the word "waiting" ("Approve this chore" / "Turn down this chore" to a screen reader). With two or
+  more waiting, the profile also has "Approve all N". Family tiles show "N waiting" (the last 7 days,
+  the feed's window).
+- **People.** "Edit" in a profile's header (beside "Dare") opens the person's editor: username,
+  display name, does chores, admin and their code, or remove them. An "Add a person" tile ends the
+  family.
+- **Everything else** is in Settings under "Admin settings" (above).
+
 ### Wide screens
 
 On a tablet or an unfolded foldable (iOS: regular width; Android: the same test the two-pane
-layout uses today), **family** stays on the left as a pane, sized and split at the fold as the
-home list was, and the right pane holds feed · settings with its own tab bar, or the profile of
-whoever was tapped.
+layout uses today), the app is laid out as a small tablet, like an iPad mini: no split at the fold
+and no tabletop layout. Folded, it's a phone. The heading runs across the top of both panes;
+**family** is the left pane, a little over a third of the width (between 300 and 420 points), and
+the right pane holds feed · settings with its own tab bar, or the profile of whoever was tapped.
+
+Every page starts the same distance under the heading (12 points on Android, 8 on iOS) with the
+same side margins, so the family's first tile, the feed, settings and a profile's header card line
+up. The heading has no rule under it.
 
 ## Avatars
 

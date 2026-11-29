@@ -7,6 +7,8 @@ import DoYourWorkCore
 struct BackupControls: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
+    /// Both need admin, except in setup, where there's no admin yet and so nothing to ask.
+    @EnvironmentObject var gate: AdminGate
     /// Setup's first screen offers restoring only: there's nothing to save yet.
     var canSave = true
 
@@ -34,14 +36,16 @@ struct BackupControls: View {
             if canSave {
                 OutlineButton(label: "Save a backup…") {
                     fb.tap()
-                    do { document = BackupDocument(data: try store.makeBackup().data()); exporting = true }
-                    catch { prompt = .message("Couldn't make the backup: \(error.localizedDescription)") }
+                    gate.requireAdmin {
+                        do { document = BackupDocument(data: try store.makeBackup().data()); exporting = true }
+                        catch { prompt = .message("Couldn't make the backup: \(error.localizedDescription)") }
+                    }
                 }
                 .accessibilityIdentifier("save-backup")
             }
             OutlineButton(label: "Restore from a backup…") {
                 fb.tap()
-                importing = true
+                gate.requireAdmin { importing = true }
             }
                 .accessibilityIdentifier("restore-backup")
         }
@@ -95,7 +99,7 @@ struct BackupControls: View {
 
     private func restore(_ b: Backup) {
         // From setup, the restore replaces the screen this view is on, so the app shows the
-        // result; from the admin area this view stays and shows it.
+        // result; from Settings this view stays and shows it.
         let fromSetup = !store.isSetUp
         let result = store.restore(b)
         fb.approve()

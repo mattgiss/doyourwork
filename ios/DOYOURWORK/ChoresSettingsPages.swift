@@ -31,7 +31,7 @@ struct PersonChooser: View {
                 }
             }
             if store.players.isEmpty {
-                Text("Nobody's doing chores yet. An admin can add people in settings, under Admin.").font(.app(.callout)).foregroundStyle(Color.done)
+                Text("Nobody's here yet. Add someone to get started.").font(.app(.callout)).foregroundStyle(Color.done)
             }
         }
         .padding(16)
@@ -46,7 +46,6 @@ struct SettingsPage: View {
     let person: Player?
     let onChoose: (Player) -> Void
     let onSwitch: () -> Void
-    let onAdmin: () -> Void
 
     var body: some View {
         ScrollView {
@@ -58,7 +57,7 @@ struct SettingsPage: View {
                     GroupCard(padding: 0) { PersonChooser(tileColor: Color.appBackground.opacity(ThemeStore.shared.isGlass ? 0.35 : 1), onPick: onChoose) }
                 }
                 LookCard()
-                adminRow
+                AdminSettings()
                 about
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
@@ -66,34 +65,14 @@ struct SettingsPage: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
-    private var adminRow: some View {
-        Button { fb.tap(); onAdmin() } label: {
-            HStack {
-                Text("Admin").font(.app(.headline)).foregroundStyle(Color.appText)
-                Spacer()
-                let waiting = store.waitingCount
-                if waiting > 0 {
-                    Text("\(waiting) waiting").font(.app(.footnote)).fontWeight(.bold).foregroundStyle(Palette.heat.ink)
-                        .padding(.horizontal, 10).padding(.vertical, 4).background(Palette.heat.stops[0], in: Capsule())
-                }
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.done)
-            }
-            .padding(16).frame(minHeight: 56)
-            .panel(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .buttonStyle(BandPress())
-        .accessibilityIdentifier("admin")
-    }
-
     private var about: some View {
         VStack(alignment: .leading, spacing: 4) {
             if store.isLinked {
                 Text("Sync: \(store.syncStatus)")
             } else {
-                Text("Everything here stays on this device. No accounts, nothing sent anywhere.")
-            }
+                Text("Everything here stays on this device. No accounts, nothing sent anywhere.")            }
             Text("Version \(AppInfo.version)")
+            Link("Privacy policy", destination: Links.privacy).fontWeight(.semibold).foregroundStyle(Color.appText).frame(minHeight: 44)
         }
         .font(.app(.caption)).foregroundStyle(Color.done).padding(.horizontal, 4)
     }

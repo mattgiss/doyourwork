@@ -499,6 +499,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().clear().apply()
         biometricUnlock.value = false
         syncedOnce.value = false
+        // Whoever unlocked the old scoreboard doesn't get to change the new one.
+        lockAdmin()
         requestSync()
     }
 
@@ -509,6 +511,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val f = store.family.value
         return f.admins.any { f.adminCodes[it.id]?.matches(code) == true }
     }
+
+    /**
+     * Until when admin changes go through without asking again (0: locked). Kept in memory only, so
+     * killing the app locks it; the activity also locks it when the app goes to the background.
+     */
+    val adminUnlockedUntil = MutableStateFlow(0L)
+
+    fun adminUnlocked(): Boolean = adminIsUnlocked(adminUnlockedUntil.value, now())
+
+    /** A family with no admin codes (only before setup finishes) has nothing to unlock with, so nothing is asked. */
+    fun adminNeedsUnlock(): Boolean = store.family.value.adminCodes.isNotEmpty()
+
+    /** After the fingerprint or the PIN: [ADMIN_UNLOCK_MS] of admin changes without asking. */
+    fun unlockAdmin() { adminUnlockedUntil.value = now() + ADMIN_UNLOCK_MS }
+
+    fun lockAdmin() { adminUnlockedUntil.value = 0L }
+
+    /** Once the time is up the unlock reads as locked, so the admin section folds away again. */
+    fun lockAdminIfExpired() { if (!adminUnlocked()) lockAdmin() }
 
     // ─── Admin: people ──────────────────────────────────────────────────────
 
@@ -714,3 +735,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val OFFLINE = "Can't reach the server. Check the connection and try again."
     }
 }
+
+/** How long one fingerprint or PIN lets admin changes through: long enough for a few, short enough to hand the phone back. */
+const val ADMIN_UNLOCK_MS = 5 * 60_000L
+
+/** Whether an unlock that lasts [until] still holds at [now]. */
+fun adminIsUnlocked(until: Long, now: Long): Boolean = now < until

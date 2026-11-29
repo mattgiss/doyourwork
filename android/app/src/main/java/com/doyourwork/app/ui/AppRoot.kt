@@ -43,13 +43,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
 import com.doyourwork.app.widget.WidgetWriter
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.window.layout.FoldingFeature
 import com.doyourwork.app.AppViewModel
 
 /** Two panes need at least this much room for the list and for what opens beside it. */
@@ -60,15 +58,11 @@ private val MaxListPane = 420.dp
 private val MaxDetailPane = 640.dp
 
 /**
- * How wide the list pane is beside the open screen.
- *
- * With a hinge running top to bottom (a foldable opened like a book), the list takes the half
- * left of the hinge, so nothing straddles the fold. Otherwise — a tablet, or a foldable turned on
- * its side, where the hinge runs across — it gets a little under half the width, within limits.
+ * How wide the list pane is beside the open screen: a little over a third of the width, within
+ * limits, as on an iPad. An unfolded foldable is laid out as a small tablet like any other, not
+ * split at its fold.
  */
-fun listPaneWidth(window: Dp, hingeLeft: Dp?): Dp =
-    hingeLeft?.takeIf { it >= MinPane && window - it >= MinPane }
-        ?: (window * 0.42f).coerceIn(MinPane, MaxListPane)
+fun listPaneWidth(window: Dp): Dp = (window * 0.36f).coerceIn(MinPane, MaxListPane)
 
 /** The pages a layout swipes between: all three on a phone, or the two beside the family pane. */
 fun pagesFor(twoPane: Boolean): List<String> = if (twoPane) listOf("feed", "settings") else listOf("family", "feed", "settings")
@@ -94,11 +88,12 @@ private val TAB_PAGES = mapOf(
  * (family · feed · settings) under a floating tab bar. Tapping a family tile opens that person's
  * profile over the pages. Once there's room for two panes, family stays on the left and the right
  * pane swipes between feed and settings, or shows the profile. The puzzle and snake take the whole
- * window; dares and the admin area open over everything (in the right pane on a wide screen).
+ * window. Admin changes sit where they belong (approving on a profile or in the feed, people on
+ * profiles and the family page, the rest in settings), all behind one [AdminGate].
  * Kept apart from the activity so it can be drawn without the activity's sync loop.
  */
 @Composable
-fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
+fun AppRoot(vm: AppViewModel) {
     val logs by vm.store.logs.collectAsState()
     val family by vm.store.family.collectAsState()
     val syncedOnce by vm.syncedOnce.collectAsState()
@@ -121,7 +116,6 @@ fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
     var personId by rememberSaveable { mutableStateOf<String?>(null) }
     /** "Switch person" was tapped in settings: ask whose profile, even on a phone that's someone's. */
     var choosing by rememberSaveable { mutableStateOf(false) }
-    var adminOpen by rememberSaveable { mutableStateOf(false) }
     // The puzzle takes the whole window, even beside the list on a foldable, so its flash fills the screen.
     var puzzleId by rememberSaveable { mutableStateOf<String?>(null) }
     var snakeId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -129,12 +123,6 @@ fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
     val profile = players.firstOrNull { it.id == profileId }
     val puzzlePlayer = players.firstOrNull { it.id == puzzleId }
     val snakePlayer = players.firstOrNull { it.id == snakeId }
-
-    // Tabletop: half-open with a horizontal hinge. Content above it, controls below.
-    val hinge = if (fold != null && fold.state == FoldingFeature.State.HALF_OPENED && fold.orientation == FoldingFeature.Orientation.HORIZONTAL)
-        Hinge(fold.bounds.top, fold.bounds.bottom) else null
-    // Book posture or a flat inner screen held upright: the hinge runs top to bottom.
-    val hingeX = if (fold != null && fold.orientation == FoldingFeature.Orientation.VERTICAL) fold.bounds.left else null
 
     val scope = rememberCoroutineScope()
 
@@ -147,6 +135,7 @@ fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
             }
             return@Surface
         }
+        AdminGate(vm) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
             // Two panes whenever both fit. The Z Fold 7's inner screen is about 750dp by 830dp, so
             // it gets two panes whichever way up it's held; its cover screen and other phones don't.
@@ -156,13 +145,12 @@ fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
             val pager = key(twoPane) { rememberPagerState(initialPage = names.indexOf(page).coerceAtLeast(0)) { names.size } }
             LaunchedEffect(pager, names) { snapshotFlow { pager.currentPage }.collect { page = names[it] } }
             fun go(name: String) { names.indexOf(name).takeIf { it >= 0 }?.let { scope.launch { pager.animateScrollToPage(it) } } }
-            val openProfile = { p: Player -> adminOpen = false; profileId = p.id }
+            val openProfile = { p: Player -> profileId = p.id }
 
-            BackHandler(enabled = puzzlePlayer != null || snakePlayer != null || adminOpen || profile != null || pager.currentPage != 0) {
+            BackHandler(enabled = puzzlePlayer != null || snakePlayer != null || profile != null || pager.currentPage != 0) {
                 when {
                     puzzlePlayer != null -> puzzleId = null
                     snakePlayer != null -> snakeId = null
-                    adminOpen -> adminOpen = false
                     profile != null -> profileId = null
                     else -> scope.launch { pager.animateScrollToPage(0) }
                 }
@@ -179,8 +167,7 @@ fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
                                 "family" -> familyPage(Modifier)
                                 "feed" -> FeedPage(vm, players, logs, shared, me)
                                 else -> SettingsPage(vm, person, players, logs, shared, syncStatus,
-                                    onPick = { personId = it.id; choosing = false }, onSwitch = { choosing = true },
-                                    onAdmin = { adminOpen = true })
+                                    onPick = { personId = it.id; choosing = false }, onSwitch = { choosing = true })
                             }
                         }
                     }
@@ -192,7 +179,7 @@ fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
             // half-picked card doesn't carry over to the next.
             val profileView = @Composable { p: Player ->
                 key(p.id) {
-                    PlayerScreen(vm, p, logs, cards, hinge, onBack = { profileId = null },
+                    PlayerScreen(vm, p, logs, cards, null, onBack = { profileId = null },
                         canDare = daresFromProfile(linked, me, players, p.id),
                         onEditLook = if (editsLookFromProfile(linked, me, p.id)) ({
                             personId = p.id; choosing = false; profileId = null; go("settings")
@@ -200,34 +187,28 @@ fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
                         onPuzzle = { puzzleId = p.id }, onSnake = { snakeId = p.id })
                 }
             }
-            // What opens over the pages: the admin area.
-            val over = @Composable { AdminScreen(vm, logs, onBack = { adminOpen = false }) }
-
             if (puzzlePlayer != null) {
                 Box(Modifier.statusBarsPadding()) { PuzzleScreen(vm, puzzlePlayer, onBack = { puzzleId = null }) }
             } else if (snakePlayer != null) {
                 Box(Modifier.statusBarsPadding()) { SnakeScreen(vm, snakePlayer, onBack = { snakeId = null }) }
             } else if (twoPane) {
-                val hingeLeft = hingeX?.let { with(LocalDensity.current) { it.toDp() } }
-                Row(Modifier.fillMaxSize()) {
-                    // The heading sits over the family, so nothing straddles a fold down the middle.
-                    Column(Modifier.width(listPaneWidth(windowWidth, hingeLeft)).fillMaxHeight().statusBarsPadding()) {
-                        Heading()
-                        familyPage(Modifier.weight(1f))
-                    }
+                // The heading runs across the top of both panes, so the family and what's beside it
+                // start at the same height.
+                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Heading()
+                Row(Modifier.weight(1f)) {
+                    familyPage(Modifier.width(listPaneWidth(windowWidth)).fillMaxHeight())
                     VerticalDivider()
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                         // Rows stretched across a big tablet are hard to read: keep the open screen column-width.
                         val inset = ((maxWidth - MaxDetailPane) / 2).coerceAtLeast(0.dp)
                         when {
-                            adminOpen -> CompositionLocalProvider(LocalColumnInset provides inset) { Box(Modifier.fillMaxSize()) { over() } }
-                            profile != null -> Box(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = inset)) { profileView(profile) }
-                            else -> pages(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = inset))
+                            profile != null -> Box(Modifier.fillMaxSize().padding(horizontal = inset)) { profileView(profile) }
+                            else -> pages(Modifier.fillMaxSize().padding(horizontal = inset))
                         }
                     }
                 }
-            } else if (adminOpen) {
-                over()
+                }
             } else if (profile != null) {
                 // Pushed over the pages, and the tab bar goes with them.
                 Box(Modifier.fillMaxSize().statusBarsPadding()) { profileView(profile) }
@@ -237,6 +218,7 @@ fun AppRoot(vm: AppViewModel, fold: FoldingFeature?) {
                     pages(Modifier.weight(1f))
                 }
             }
+        }
         }
     }
 }

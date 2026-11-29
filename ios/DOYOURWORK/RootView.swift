@@ -6,8 +6,9 @@ import DoYourWorkCore
 /// - Narrow (an iPhone, or an iPad app squeezed into a slim window): the heading, then three pages
 ///   swiped between (family, feed, settings) with the tab bar floating at the bottom. Tapping a
 ///   family tile pushes that person's profile.
-/// - Wide (an iPad, an unfolded iPhone Duo): the family stays on the left as a pane; the right
-///   pane swipes between feed and settings, or shows the profile of whoever was tapped.
+/// - Wide (an iPad, an unfolded iPhone Duo, laid out as a small tablet): the heading across the top,
+///   then the family on the left as a pane; the right pane swipes between feed and settings, or
+///   shows the profile of whoever was tapped.
 struct RootView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
@@ -24,10 +25,8 @@ struct RootView: View {
     @SceneStorage("person") private var personId = ""
     /// "Switch person" was tapped in settings: ask whose profile, even on a phone that's someone's.
     @SceneStorage("choosing") private var choosing = false
-    @State private var adminOpen = false
     /// A foldable (the iPhone Duo) open on its inner screen, flat or half open: its fold runs top
     /// to bottom down the middle of the screen, so the two panes split there rather than across it.
-    @State private var unfolded = false
 
 
     /// The person settings shows, if there is one.
@@ -53,7 +52,6 @@ struct RootView: View {
                     Self.testResetDone = true; reset()
                 }
             }
-            .modifier(WatchesHinge(unfolded: $unfolded))
             // Sync on open and every 10 seconds while the app is on screen, as on Android.
             .task { while !Task.isCancelled { store.requestSync(); try? await Task.sleep(for: .seconds(10)) } }
             // The two daily notifications: asked about once the family is set up, and rescheduled
@@ -61,9 +59,6 @@ struct RootView: View {
             .onChange(of: scenePhase, initial: true) { _, _ in remind() }
             .onChange(of: store.isSetUp) { _, _ in remind() }
             .onChange(of: store.me) { _, _ in remind() }
-            .fullScreenCover(isPresented: $adminOpen) {
-                AdminView().environmentObject(store).environmentObject(fb).font(.app(.body)).tint(Theme.accent)
-            }
     }
 
     @ViewBuilder private var layout: some View {
@@ -81,7 +76,6 @@ struct RootView: View {
 
     /// The scoreboard was erased and set up again: start from the family page.
     private func reset() {
-        adminOpen = false
         page = .family; profileId = ""; personId = ""; choosing = false
     }
 
@@ -97,7 +91,7 @@ struct RootView: View {
         switch p {
         case .family: FamilyPage(onPick: { profileId = $0.id })
         case .feed: FeedPage()
-        case .settings: SettingsPage(person: person, onChoose: choose, onSwitch: { choosing = true }, onAdmin: { adminOpen = true })
+        case .settings: SettingsPage(person: person, onChoose: choose, onSwitch: { choosing = true })
         }
     }
 
@@ -138,14 +132,15 @@ struct RootView: View {
 
     private var twoPane: some View {
         GeometryReader { geo in
-            let listWidth = Self.listWidth(geo, unfolded: unfolded)
+            let listWidth = Self.listWidth(geo)
             let right: [Page] = [.feed, .settings]
+            // The heading runs across both panes, so the family and what's beside it start at the
+            // same height.
+            VStack(spacing: 0) {
+            LogoHeading()
             HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    LogoHeading()
-                    FamilyPage(selectedId: profile?.id, onPick: { profileId = $0.id })
-                }
-                .frame(width: listWidth)
+                FamilyPage(selectedId: profile?.id, onPick: { profileId = $0.id })
+                    .frame(width: listWidth)
                 Divider()
                 Group {
                     if let profile { profileView(profile) }
@@ -158,6 +153,7 @@ struct RootView: View {
                 .safeAreaPadding(.horizontal, Self.columnInset(paneWidth: geo.size.width - listWidth - 1))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            }
         }
         .background(AppBackdrop())
     }
@@ -168,17 +164,8 @@ struct RootView: View {
 
     /// How wide the family pane is beside the pages. Roughly a third of the width, kept between
     /// limits so it's neither cramped on an upright iPad nor sprawling on a big one turned sideways.
-    /// On an unfolded iPhone Duo the split lands on the fold instead (the middle of the whole
-    /// screen, wherever the safe area puts this pane), so neither side has anything in the crease.
-    static func listWidth(_ geo: GeometryProxy, unfolded: Bool) -> CGFloat {
-        let ordinary = min(max(geo.size.width * 0.36, 320), 420)
-        guard unfolded else { return ordinary }
-        let frame = geo.frame(in: .global)
-        let screenWidth = frame.minX + geo.size.width + geo.safeAreaInsets.trailing
-        let atFold = screenWidth / 2 - frame.minX
-        // Only when both halves still fit; otherwise the usual split is the better one.
-        return atFold >= 320 && geo.size.width - atFold >= 320 ? atFold : ordinary
-    }
+    /// An unfolded iPhone Duo is laid out as a small tablet like any other, not split at its fold.
+    static func listWidth(_ geo: GeometryProxy) -> CGFloat { min(max(geo.size.width * 0.36, 320), 420) }
 }
 
 /// A phone that just joined a family: waiting for the family's players to load.
@@ -198,37 +185,4 @@ private struct FamilyLoadingView: View {
         }
         .padding(24)
     }
-}
-
-/// Keeps `unfolded` up to date on a foldable: true while its hinge is open, flat or partly, so the
-/// inner screen is lit. Hinge updates arrived with iOS 27.1; before that, and on devices with no
-/// hinge, it stays false.
-///
-/// The hinge API is only in the iOS 27.1 SDK (Xcode 27.1 and later, Swift 6.4). CI still builds
-/// with older Xcodes, which don't know these types at all, so there the app builds without it and
-/// simply doesn't split at the fold. Release builds come from a Mac with the new Xcode.
-private struct WatchesHinge: ViewModifier {
-    @Binding var unfolded: Bool
-
-    func body(content: Content) -> some View {
-        #if compiler(>=6.4)
-        if #available(iOS 27.1, *) {
-            content.onHingeChange { _, now in
-                unfolded = Self.isOpen(now.hinge)
-            }
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
-    }
-
-    #if compiler(>=6.4)
-    @available(iOS 27.1, *)
-    private static func isOpen(_ hinge: DeviceHinge?) -> Bool {
-        guard let status = hinge?.status else { return false }
-        return status == .fullyOpen || status == .partiallyOpen
-    }
-    #endif
 }
