@@ -3,11 +3,13 @@ import CoreImage.CIFilterBuiltins
 import VisionKit
 import DoYourWorkCore
 
-/// Admin → Device → phones: adding a phone with a QR code, joining with one, and the family's
-/// phones once sync goes through the encrypted relay (docs/design/encrypted-relay-join.md).
+/// Settings' admin part → Phones: adding a phone with a QR code, joining with one, and the family's
+/// phones once sync goes through the encrypted relay (docs/design/encrypted-relay-join.md). Drawn
+/// inside a `GroupCard`; every change asks `AdminGate` first.
 struct PhonesSection: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
+    @EnvironmentObject var gate: AdminGate
     @State private var adding = false
     @State private var confirmingJoin = false
     @State private var joining = false
@@ -17,33 +19,34 @@ struct PhonesSection: View {
     @State private var confirmingDelete = false
 
     var body: some View {
-        SectionLabel("phones")
+        Text("Phones").font(.app(.headline)).foregroundStyle(Color.appText)
         if store.isLinked {
             Text("Encrypted sync. Only this family's phones can read what's sent.")
-                .font(.app(.callout)).foregroundStyle(.secondary)
+                .font(.app(.footnote)).foregroundStyle(Color.done)
             if let phones {
                 ForEach(phones.all, id: \.userId) { p in
                     HStack {
                         Text((p.userId == phones.mine ? "This phone" : "Phone") + " · joined " + p.joinedAt.formatted(date: .abbreviated, time: .omitted))
-                            .font(.app(.callout))
+                            .font(.app(.callout)).foregroundStyle(Color.appText)
                         Spacer()
-                        if p.userId != phones.mine { Button("Remove") { removing = p }.buttonStyle(.bordered) }
+                        if p.userId != phones.mine { Button("Remove") { gate.requireAdmin { removing = p } }.buttonStyle(.bordered) }
                     }
                     .frame(minHeight: 44)
                     .accessibilityElement(children: .combine)
                 }
             }
         } else {
-            Text("The family is only on this phone. Add a phone to share it with another one: everything is encrypted on this phone before it's sent, and only phones that scan the code can read it.")
-                .font(.app(.callout)).foregroundStyle(.secondary)
+            Text("The family is only on this phone. Adding a phone shares it, encrypted.")
+                .font(.app(.footnote)).foregroundStyle(Color.done)
         }
         if let problem { Text(problem).font(.app(.footnote)).foregroundStyle(Theme.bad) }
-        OutlineButton(label: "Add a phone") { fb.tap(); problem = nil; adding = true }.padding(.horizontal, -20)
+        // The card's own padding is the buttons' margin.
+        OutlineButton(label: "Add a phone") { fb.tap(); gate.requireAdmin { problem = nil; adding = true } }.padding(.horizontal, -16)
         if !store.isLinked {
-            OutlineButton(label: "Join with a code") { fb.tap(); confirmingJoin = true }.padding(.horizontal, -20)
+            OutlineButton(label: "Join with a code") { fb.tap(); gate.requireAdmin { confirmingJoin = true } }.padding(.horizontal, -16)
         } else {
-            Button("Delete this family from the server…", role: .destructive) { confirmingDelete = true }
-                .buttonStyle(.bordered).padding(.vertical, 12)
+            Button("Delete this family from the server…", role: .destructive) { gate.requireAdmin { confirmingDelete = true } }
+                .font(.app(.callout)).fontWeight(.semibold).frame(minHeight: 44)
         }
         Color.clear.frame(height: 0)
             .task(id: store.isLinked) { await loadPhones() }

@@ -1,32 +1,57 @@
 import SwiftUI
 import DoYourWorkCore
 
-/// Decides how the app is laid out.
+/// Decides how the app is laid out (docs/design/whiteboard-redesign.md).
 ///
-/// - Narrow (an iPhone, or an iPad app squeezed into a slim window): one screen at a time. Picking
-///   a player pushes their day; the admin area covers the screen.
-/// - Wide (an iPad): two panes, like the Android app on a foldable's inner screen. The home list
-///   stays on the left and the player's day or the admin area opens on the right.
+/// - Narrow (an iPhone, or an iPad app squeezed into a slim window): the heading, then three pages
+///   swiped between (family, feed, settings) with the tab bar floating at the bottom. Tapping a
+///   family tile pushes that person's profile.
+/// - Wide (an iPad, an unfolded iPhone Duo, laid out as a small tablet): the heading across the top,
+///   then the family on the left as a pane; the right pane swipes between feed and settings, or
+///   shows the profile of whoever was tapped.
 struct RootView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
 
-    // What's open lives here, above both layouts, so rotating an iPad or resizing its window
-    // lands on the same screen.
-    @State private var selectedId: String?
-    @State private var adminOpen = false
-    @State private var daresOpen = false
+    // Kept in the scene, not the view: changing the theme or the appearance redraws the whole app,
+    // and that shouldn't throw you back to the family page.
+    @SceneStorage("page") private var page = Page.family
+    /// Whose profile is open, if anyone's.
+    @SceneStorage("profile") private var profileId = ""
+    /// Whose photo and border settings shows: picked there, or from a profile. Empty falls back to
+    /// whose phone this is.
+    @SceneStorage("person") private var personId = ""
+    /// "Switch person" was tapped in settings: ask whose profile, even on a phone that's someone's.
+    @SceneStorage("choosing") private var choosing = false
     /// A foldable (the iPhone Duo) open on its inner screen, flat or half open: its fold runs top
     /// to bottom down the middle of the screen, so the two panes split there rather than across it.
-    @State private var unfolded = false
 
-    private var selected: Player? { store.players.first { $0.id == selectedId } }
+
+    /// The person settings shows, if there is one.
+    private var person: Player? {
+        guard !choosing else { return nil }
+        let id = personId.isEmpty ? store.me : personId
+        return store.players.first { $0.id == id }
+    }
+
+    private var profile: Player? { store.players.first { $0.id == profileId } }
+
+    /// Dares need each phone to be someone's: only a family on more than one phone has them.
+    private var canDare: Bool { store.isLinked && store.me.map { id in store.players.contains { $0.id == id } } == true }
+
+    /// Once per launch: a UI test starting from nothing shouldn't find the last run's page or profile
+    /// still open (the scene keeps them across launches).
+    private static var testResetDone = false
 
     var body: some View {
         layout
-            .modifier(WatchesHinge(unfolded: $unfolded))
+            .onAppear {
+                if AppStore.uiTesting && AppStore.launchArguments.contains("-resetData") && !Self.testResetDone {
+                    Self.testResetDone = true; reset()
+                }
+            }
             // Sync on open and every 10 seconds while the app is on screen, as on Android.
             .task { while !Task.isCancelled { store.requestSync(); try? await Task.sleep(for: .seconds(10)) } }
             // The two daily notifications: asked about once the family is set up, and rescheduled
@@ -49,102 +74,98 @@ struct RootView: View {
         ReminderScheduler.shared.reschedule(store, force: true)
     }
 
-    /// The scoreboard was erased and set up again: don't reopen whatever was open before.
+    /// The scoreboard was erased and set up again: start from the family page.
     private func reset() {
-        adminOpen = false; selectedId = nil
-        daresOpen = false
+        page = .family; profileId = ""; personId = ""; choosing = false
     }
 
-    private func home(highlighting id: String?) -> HomeView {
-        HomeView(
-            selectedId: id,
-            onPick: { adminOpen = false; daresOpen = false; selectedId = $0.id },
-            onAdmin: { daresOpen = false; adminOpen = true },
-            onDares: { adminOpen = false; daresOpen = true }
-        )
+    private func choose(_ p: Player) { personId = p.id; choosing = false }
+
+    /// From a profile to that person's photo and border, in settings.
+    private func editLook(_ p: Player) {
+        personId = p.id; choosing = false; profileId = ""
+        withAnimation(.easeInOut(duration: 0.25)) { page = .settings }
     }
 
-    // MARK: One screen at a time
+    @ViewBuilder private func content(_ p: Page) -> some View {
+        switch p {
+        case .family: FamilyPage(onPick: { profileId = $0.id })
+        case .feed: FeedPage()
+        case .settings: SettingsPage(person: person, onChoose: choose, onSwitch: { choosing = true })
+        }
+    }
+
+    /// Someone's profile, with the ways out of it.
+    private func profileView(_ p: Player) -> some View {
+        // On your own phone, your own look; on a shared one, anyone's.
+        let mine = !store.isLinked || store.me == nil || store.me == p.id
+        return PlayerView(player: p,
+                          onBack: { profileId = "" },
+                          canDare: canDare && store.me != p.id,
+                          onEditLook: mine ? { editLook(p) } : nil)
+            // A fresh screen per person, so one kid's half-picked card doesn't carry over to the next.
+            .id(p.id)
+    }
+
+    // MARK: One screen
 
     private var onePane: some View {
-        // The path holds the player's id, not the player: a new display name then redraws the
-        // screen that's open instead of counting as somewhere new to go.
         NavigationStack(path: Binding(
-            get: { selected.map { [$0.id] } ?? [] },
-            set: { selectedId = $0.last }
+            get: { profile.map { [$0.id] } ?? [] },
+            set: { profileId = $0.last ?? "" }
         )) {
-            home(highlighting: nil)
-                .navigationDestination(for: String.self) { id in
-                    if let player = store.players.first(where: { $0.id == id }) { PlayerView(player: player) }
+            VStack(spacing: 0) {
+                LogoHeading()
+                PagesView(pages: Page.allCases, selection: $page) { content($0) }
+            }
+            .background(AppBackdrop())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: String.self) { id in
+                if let p = store.players.first(where: { $0.id == id }) {
+                    profileView(p).background(AppBackdrop()).toolbar(.hidden, for: .navigationBar)
                 }
-                .toolbar(.hidden, for: .navigationBar)
+            }
         }
-        .fullScreenCover(isPresented: $adminOpen) {
-            AdminView().environmentObject(store).environmentObject(fb).font(.app(.body)).tint(Theme.accent)
-        }
-        .sheet(isPresented: $daresOpen) { DaresView().appChrome(store, fb) }
     }
 
     // MARK: Two panes
 
     private var twoPane: some View {
         GeometryReader { geo in
-            let listWidth = Self.listWidth(geo, unfolded: unfolded)
+            let listWidth = Self.listWidth(geo)
+            let right: [Page] = [.feed, .settings]
+            // The heading runs across both panes, so the family and what's beside it start at the
+            // same height.
+            VStack(spacing: 0) {
+            LogoHeading()
             HStack(spacing: 0) {
-                home(highlighting: adminOpen ? nil : selectedId)
+                FamilyPage(selectedId: profile?.id, onPick: { profileId = $0.id })
                     .frame(width: listWidth)
                 Divider()
-                detail
-                    // Rows stretched across a 13-inch screen are hard to read, so the words keep to a
-                    // column. It's padding to the safe area rather than a narrower frame, so the
-                    // screen's colour bands and buttons still run edge to edge across the pane, not
-                    // as an island with black on either side. Today's bands are short lines of a
-                    // few words, so they get the full width.
-                    .safeAreaPadding(.horizontal, showsOverview ? 0 : Self.columnInset(paneWidth: geo.size.width - listWidth - 1))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Group {
+                    if let profile { profileView(profile) }
+                    else {
+                        PagesView(pages: right, selection: Binding(get: { right.contains(page) ? page : .feed }, set: { page = $0 })) { content($0) }
+                    }
+                }
+                // Rows stretched across a 13-inch screen are hard to read, so the pages keep to a
+                // column of at most 640 points.
+                .safeAreaPadding(.horizontal, Self.columnInset(paneWidth: geo.size.width - listWidth - 1))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             }
         }
+        .background(AppBackdrop())
     }
 
-    /// How wide the home list is beside the open screen. Roughly a third of the width, as on
-    /// Android, kept between limits so the list is neither cramped on an upright iPad nor
-    /// sprawling on a big one turned sideways. On an unfolded iPhone Duo the split lands on the
-    /// fold instead (the middle of the whole screen, wherever the safe area puts this pane), so
-    /// neither side has anything in the crease, as Android does on a foldable in book posture.
     /// How far in from each side of the right-hand pane its words sit, so they read as a column
     /// of at most 640 points.
     static func columnInset(paneWidth: CGFloat) -> CGFloat { max(0, (paneWidth - 640) / 2) }
 
-    static func listWidth(_ geo: GeometryProxy, unfolded: Bool) -> CGFloat {
-        let ordinary = min(max(geo.size.width * 0.36, 320), 420)
-        guard unfolded else { return ordinary }
-        let frame = geo.frame(in: .global)
-        let screenWidth = frame.minX + geo.size.width + geo.safeAreaInsets.trailing
-        let atFold = screenWidth / 2 - frame.minX
-        // Only when both halves still fit; otherwise the usual split is the better one.
-        return atFold >= 320 && geo.size.width - atFold >= 320 ? atFold : ordinary
-    }
-
-    /// Nothing's open on the right yet, so it shows `TodayOverview`.
-    private var showsOverview: Bool { !adminOpen && !daresIsOpen && selected == nil }
-
-    private var daresIsOpen: Bool {
-        daresOpen && store.me != nil && store.isLinked
-    }
-
-    @ViewBuilder private var detail: some View {
-        if adminOpen {
-            AdminView(onBack: { adminOpen = false })
-        } else if daresIsOpen {
-            DaresView(onBack: { daresOpen = false })
-        } else if let selected {
-            // A fresh screen per player, so one kid's half-picked card doesn't carry over to the next.
-            PlayerView(player: selected, showsBack: false).id(selected.id)
-        } else {
-            // Nobody picked yet: where everyone's at today, rather than half a screen of nothing.
-            TodayOverview(onPick: { adminOpen = false; daresOpen = false; selectedId = $0.id })
-        }
-    }
+    /// How wide the family pane is beside the pages. Roughly a third of the width, kept between
+    /// limits so it's neither cramped on an upright iPad nor sprawling on a big one turned sideways.
+    /// An unfolded iPhone Duo is laid out as a small tablet like any other, not split at its fold.
+    static func listWidth(_ geo: GeometryProxy) -> CGFloat { min(max(geo.size.width * 0.36, 320), 420) }
 }
 
 /// A phone that just joined a family: waiting for the family's players to load.
@@ -164,37 +185,4 @@ private struct FamilyLoadingView: View {
         }
         .padding(24)
     }
-}
-
-/// Keeps `unfolded` up to date on a foldable: true while its hinge is open, flat or partly, so the
-/// inner screen is lit. Hinge updates arrived with iOS 27.1; before that, and on devices with no
-/// hinge, it stays false.
-///
-/// The hinge API is only in the iOS 27.1 SDK (Xcode 27.1 and later, Swift 6.4). CI still builds
-/// with older Xcodes, which don't know these types at all, so there the app builds without it and
-/// simply doesn't split at the fold. Release builds come from a Mac with the new Xcode.
-private struct WatchesHinge: ViewModifier {
-    @Binding var unfolded: Bool
-
-    func body(content: Content) -> some View {
-        #if compiler(>=6.4)
-        if #available(iOS 27.1, *) {
-            content.onHingeChange { _, now in
-                unfolded = Self.isOpen(now.hinge)
-            }
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
-    }
-
-    #if compiler(>=6.4)
-    @available(iOS 27.1, *)
-    private static func isOpen(_ hinge: DeviceHinge?) -> Bool {
-        guard let status = hinge?.status else { return false }
-        return status == .fullyOpen || status == .partiallyOpen
-    }
-    #endif
 }

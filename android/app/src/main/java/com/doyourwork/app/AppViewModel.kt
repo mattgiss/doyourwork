@@ -51,6 +51,10 @@ import kotlinx.coroutines.launch
  * Screens read the store's flows and call these actions.
  */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
+    /** Chores picked for a card but not locked in yet, per "playerId|bonus": kept here so turning
+     *  the phone or a change of layout doesn't lose them. Cleared when the card is locked in. */
+    val pickDrafts = androidx.compose.runtime.mutableStateMapOf<String, List<String>>()
+
     val store = Store(app)
     val zone: ZoneId get() = ZoneId.systemDefault()
     fun now() = System.currentTimeMillis()
@@ -499,6 +503,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().clear().apply()
         biometricUnlock.value = false
         syncedOnce.value = false
+        // Whoever unlocked the old scoreboard doesn't get to change the new one.
+        lockAdmin()
         requestSync()
     }
 
@@ -509,6 +515,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val f = store.family.value
         return f.admins.any { f.adminCodes[it.id]?.matches(code) == true }
     }
+
+    /**
+     * Until when admin changes go through without asking again (0: locked). Kept in memory only, so
+     * killing the app locks it; the activity also locks it when the app goes to the background.
+     */
+    val adminUnlockedUntil = MutableStateFlow(0L)
+
+    fun adminUnlocked(): Boolean = adminIsUnlocked(adminUnlockedUntil.value, now())
+
+    /** A family with no admin codes (only before setup finishes) has nothing to unlock with, so nothing is asked. */
+    fun adminNeedsUnlock(): Boolean = store.family.value.adminCodes.isNotEmpty()
+
+    /** After the fingerprint or the PIN: [ADMIN_UNLOCK_MS] of admin changes without asking. */
+    fun unlockAdmin() { adminUnlockedUntil.value = now() + ADMIN_UNLOCK_MS }
+
+    fun lockAdmin() { adminUnlockedUntil.value = 0L }
+
+    /** Once the time is up the unlock reads as locked, so the admin section folds away again. */
+    fun lockAdminIfExpired() { if (!adminUnlocked()) lockAdmin() }
 
     // ─── Admin: people ──────────────────────────────────────────────────────
 
@@ -583,6 +608,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (Characters.named(characterId) == null) return
         val f = store.family.value
         store.setFamily(f.copy(members = f.members.map { if (it.id == playerId) it.copy(character = characterId) else it }), now())
+        requestSync()
+    }
+
+    /**
+     * A player's profile photo, or null to take it off. Their own call, like their character; it
+     * goes to the family's other phones as `photo|<id>`. Anything that isn't a photo the apps can
+     * show (see [com.doyourwork.app.engine.ProfilePhoto]) is ignored.
+     */
+    fun setPhoto(playerId: String, base64: String?) {
+        val photo = base64?.let { com.doyourwork.app.engine.ProfilePhoto.clean(it) ?: return }
+        val f = store.family.value
+        store.setFamily(f.copy(members = f.members.map { if (it.id == playerId) it.copy(photo = photo) else it }), now())
+        requestSync()
+    }
+
+    /** The border a player wears. Only a known border they've unlocked can be chosen; "none" takes it off. */
+    fun setBorder(playerId: String, borderId: String) {
+        val border = com.doyourwork.app.engine.Borders.named(borderId) ?: return
+        if (!com.doyourwork.app.engine.Borders.isUnlocked(border, totalXp(playerId, store.logs.value, store.state.value))) return
+        val f = store.family.value
+        store.setFamily(f.copy(members = f.members.map { if (it.id == playerId) it.copy(border = border.id.takeIf { it != "none" }) else it }), now())
         requestSync()
     }
 
@@ -693,3 +739,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val OFFLINE = "Can't reach the server. Check the connection and try again."
     }
 }
+
+/** How long one fingerprint or PIN lets admin changes through: long enough for a few, short enough to hand the phone back. */
+const val ADMIN_UNLOCK_MS = 5 * 60_000L
+
+/** Whether an unlock that lasts [until] still holds at [now]. */
+fun adminIsUnlocked(until: Long, now: Long): Boolean = now < until
