@@ -42,7 +42,9 @@ struct PhotoCropView: View {
 
     private var photo: some View {
         GeometryReader { geo in
-            let d = max(1, min(geo.size.width, geo.size.height) - 48)
+            // Upright the width decides (less 48); sideways, on an iPad, as big as fits clear of the
+            // bar at the top, as on Android.
+            let d = max(1, min(geo.size.width - 48, geo.size.height - 2 * (max(topInset, 20) + 44) - 16))
             let crop = PhotoCrop(width: image.size.width, height: image.size.height, circle: d)
             let z = PhotoCrop.clampZoom(zoom * pinch)
             let s = crop.scale(zoom: z)
