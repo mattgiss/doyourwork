@@ -24,6 +24,14 @@ targets:
     dependencies:
       - package: DoYourWorkCore
       - target: DOYOURWORKWidgets
+    # The game apps' URL schemes, so GameApp can see whether each is installed (canOpenURL). The
+    # rest of the Info.plist comes from the INFOPLIST_KEY_ settings below.
+    info:
+      path: DOYOURWORK/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationQueriesSchemes: [cleargrid, eattheprey]
     # The App Group is where the app leaves the widgets' snapshot (WidgetBridge.swift).
     entitlements:
       path: DOYOURWORK/DOYOURWORK.entitlements

@@ -478,15 +478,35 @@ private fun CardRun(
                     Text(line, color = lineColor, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
                     if (rejected > 0) Text("You can redo the turned-down ones in a bonus round.",
                         style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp))
-                    // The games are apps of their own now: these open them, or their Play Store page.
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    Text("Done for today. Time for a game?", color = Done, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 4.dp).padding(top = 8.dp, bottom = 4.dp))
-                    MainButton("Play Clear the Grid") { fb.unlock(); GameApp.CLEAR_THE_GRID.open(ctx) }
-                    SoftButton("Play Eat the Prey") { fb.unlock(); GameApp.EAT_THE_PREY.open(ctx) }
+                    GameButtons()
                     if (bonusLeft > 0) SoftButton("Do a bonus round") { fb.tap(); onBonus() }
                 }
             }
         },
     )
+}
+
+/**
+ * The games are apps of their own now. Each one's button shows only when that game is installed,
+ * checked again whenever DOYOURWORK comes back to the front (say, after installing one). With
+ * neither installed, nothing shows. As on iOS (`GameButtons`).
+ */
+@Composable
+private fun GameButtons() {
+    val fb = LocalFeedback.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var installed by remember { mutableStateOf(GameApp.entries.filter { it.isInstalled(ctx) }) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        installed = GameApp.entries.filter { it.isInstalled(ctx) }
+        onPauseOrDispose { }
+    }
+    if (installed.isEmpty()) return
+    Text("Done for today. Time for a game?", color = Done, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(horizontal = 4.dp).padding(top = 8.dp, bottom = 4.dp))
+    if (GameApp.CLEAR_THE_GRID in installed) MainButton("Play Clear the Grid") { fb.unlock(); GameApp.CLEAR_THE_GRID.open(ctx) }
+    if (GameApp.EAT_THE_PREY in installed) {
+        // The first game shown gets the bold button.
+        if (GameApp.CLEAR_THE_GRID in installed) SoftButton("Play Eat the Prey") { fb.unlock(); GameApp.EAT_THE_PREY.open(ctx) }
+        else MainButton("Play Eat the Prey") { fb.unlock(); GameApp.EAT_THE_PREY.open(ctx) }
+    }
 }

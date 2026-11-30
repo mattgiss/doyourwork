@@ -359,13 +359,7 @@ private struct CardRunView: View {
                         }
                     }
                     .font(.app(.callout)).fontWeight(.semibold).padding(.horizontal, 20).padding(.vertical, 10)
-                    // The games are apps of their own now: these open them, or their App Store page.
-                    Text("Done for today. Time for a game?").font(.app(.callout)).fontWeight(.semibold)
-                        .foregroundStyle(Color.done).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 4)
-                    TermButton(label: "Play Clear the Grid") { fb.unlock(); GameApp.clearTheGrid.open() }
-                        .accessibilityIdentifier("play-clear-the-grid")
-                    OutlineButton(label: "Play Eat the Prey") { fb.unlock(); GameApp.eatThePrey.open() }
-                        .accessibilityIdentifier("play-eat-the-prey")
+                    GameButtons()
                     if bonusLeft > 0 { OutlineButton(label: "Do a bonus round") { fb.tap(); onBonus() } }
                 }
             }
@@ -415,5 +409,40 @@ private struct CompactStats: View {
             .font(.app(.caption2)).fontWeight(.semibold).opacity(0.85)
         }
         .foregroundStyle(Palette.heat.ink)
+    }
+}
+
+/// The games are apps of their own now. Each one's button shows only when that game is installed,
+/// checked again whenever DOYOURWORK comes back to the front (say, after installing one). With
+/// neither installed, nothing shows. As on Android (`GameButtons`).
+private struct GameButtons: View {
+    @EnvironmentObject var fb: Feedback
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var installed: [GameApp] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !installed.isEmpty {
+                Text("Done for today. Time for a game?").font(.app(.callout)).fontWeight(.semibold)
+                    .foregroundStyle(Color.done).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 4)
+            }
+            if installed.contains(.clearTheGrid) {
+                TermButton(label: "Play Clear the Grid") { fb.unlock(); GameApp.clearTheGrid.open() }
+                    .accessibilityIdentifier("play-clear-the-grid")
+            }
+            if installed.contains(.eatThePrey) {
+                // The first game shown gets the bold button.
+                if installed.contains(.clearTheGrid) {
+                    OutlineButton(label: "Play Eat the Prey") { fb.unlock(); GameApp.eatThePrey.open() }
+                        .accessibilityIdentifier("play-eat-the-prey")
+                } else {
+                    TermButton(label: "Play Eat the Prey") { fb.unlock(); GameApp.eatThePrey.open() }
+                        .accessibilityIdentifier("play-eat-the-prey")
+                }
+            }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { installed = GameApp.allCases.filter(\.isInstalled) }
+        }
     }
 }
