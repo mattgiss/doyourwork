@@ -5,7 +5,7 @@ alwaysApply: true
 
 # DOYOURWORK: rules for Cursor agents
 
-DOYOURWORK is a chore scoreboard for families: iPhone/iPad (`ios/`, SwiftUI), Android (`android/`), shared engine and puzzles in `native/`, and the public site (`index.html`, `app.html`, `app-privacy.html`) served from `main` at doyourwork.today. Read `README.md`, `CONTRIBUTING.md` and `launch/README.md` before changing anything.
+DOYOURWORK is a chore scoreboard for families: iPhone/iPad (`ios/`, SwiftUI), Android (`android/`), shared engine and test data in `native/`, and the public site (`index.html`, `app.html`, `app-privacy.html`) served from `main` at doyourwork.today. Read `README.md`, `CONTRIBUTING.md` and `launch/README.md` before changing anything.
 
 ## Merging to main is production
 - A merge to `main` deploys the website straight to production and posts to Discord. So: never commit or push to `main`.

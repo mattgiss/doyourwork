@@ -17,7 +17,7 @@ final class BackupTests: XCTestCase {
                codes: ["1": AdminCode("2468", salt: "s")!], chores: [bed, dishes],
                choreAdded: ["make-bed": day1], memberJoined: ["2": day1], nextPlayerId: 3,
                logs: [log("2", "riley", bed, day1), log("2", "riley", dishes, day1, remote: "srv9", status: Status.pending)],
-               dares: [Dare(from: "2", target: "1", choreId: "dishes", day: "2026-11-12")], puzzleLevels: ["2": 4],
+               dares: [Dare(from: "2", target: "1", choreId: "dishes", day: "2026-11-12")],
                source: "ios-public", appVersion: "1.0 (1)", now: day1, id: "B1")
     }
 
@@ -32,6 +32,17 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(back.gameDares.first?.choreId, "dishes")
         XCTAssertTrue(back.hasAdmin)
         XCTAssertEqual(back.summary, "1 player, 2 chores, 2 logged")
+    }
+
+    /// The games that kept puzzle levels have moved to apps of their own: new backups leave them
+    /// out, and older backups that have them still read the same.
+    func testPuzzleLevelsAreNoLongerWrittenAndOldOnesAreSkipped() throws {
+        let b = sample()
+        let text = try XCTUnwrap(String(data: b.data(), encoding: .utf8))
+        XCTAssertFalse(text.contains("puzzleLevels"))
+        let old = Data(text.replacingOccurrences(of: "{\n", with: "{\n  \"puzzleLevels\" : { \"2\" : 4 },\n", options: [], range: text.range(of: "{\n")).utf8)
+        XCTAssertNotEqual(old, try b.data())
+        XCTAssertEqual(try Backup.read(old), b)
     }
 
     func testRefusesOtherFilesAndNewerVersions() {
@@ -140,7 +151,8 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(b.summary, "3 players, 6 chores, 47 logged")
         XCTAssertEqual(Dictionary(grouping: b.logs, by: \.status).mapValues(\.count), ["approved": 44, "pending": 2, "rejected": 1])
         XCTAssertEqual(b.gameDares, [Dare(from: "2", target: "3", choreId: "make-bed", day: "2026-11-12")])
-        XCTAssertEqual(b.puzzleLevels, ["2": 3])
+        // Made while the app still had its games, so it carries kai's puzzle level; that's skipped now.
+        XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains(#""puzzleLevels":{"2":3}"#))
 
         // Restored as a whole (the public app): the same scores as on Android.
         var denver = Calendar(identifier: .gregorian); denver.timeZone = TimeZone(identifier: "America/Denver")!

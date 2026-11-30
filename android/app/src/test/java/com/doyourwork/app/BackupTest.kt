@@ -45,7 +45,7 @@ class BackupTest {
         log("c", "2", "riley", trash.id, now, Status.PENDING),
     )
     private fun backup() = Backup.make(home, home.chores!!, homeLogs, listOf(Dare("2", "3", trash.id, "2026-11-01")),
-        mapOf("2" to 4), "android-public", "0.4.0", now)
+        "android-public", "0.4.0", now)
 
     @Test fun aBackupRoundTripsThroughItsFile() {
         val b = backup()
@@ -69,14 +69,16 @@ class BackupTest {
         assertEquals(b.copy(type = BackupFile.LEGACY_TYPE), old)
         // Re-saving an old backup writes the new type.
         assertTrue("\"type\":\"doyourwork-backup\"" in Backup.encode(Backup.replace(old).let { r ->
-            Backup.make(r.family, r.family.chores!!, r.logs, r.dares, r.puzzleLevels, "android", "0", now) }))
+            Backup.make(r.family, r.family.chores!!, r.logs, r.dares, "android", "0", now) }))
     }
 
     @Test fun theFileUsesTheAgreedNames() {
         val text = Backup.encode(backup())
         for (key in listOf("\"type\"", "\"version\"", "\"exportedAt\"", "\"source\"", "\"appVersion\"", "\"members\"", "\"adminCodes\"",
-            "\"chores\"", "\"choreAdded\"", "\"memberJoined\"", "\"nextPlayerId\"", "\"logs\"", "\"dares\"", "\"puzzleLevels\"",
+            "\"chores\"", "\"choreAdded\"", "\"memberJoined\"", "\"nextPlayerId\"", "\"logs\"", "\"dares\"",
             "\"isAdmin\"", "\"plays\"", "\"displayName\"", "\"tierDays\"", "\"parentPick\"", "\"remoteId\"")) assertTrue(key, key in text)
+        // The games that kept puzzle levels have moved to apps of their own.
+        assertFalse("\"puzzleLevels\"" in text)
         assertEquals("doyourwork-backup-2026-11-14.json", Backup.fileName(java.time.LocalDate.of(2026, 11, 14)))
     }
 
@@ -106,7 +108,6 @@ class BackupTest {
         assertEquals(4294967295L, b.adminCodes[0].hash)
         assertNull(b.logs[0].minutes)
         assertFalse(b.logs[0].parentPick)
-        assertEquals(emptyMap<String, Int>(), b.puzzleLevels)
     }
 
     @Test fun restoringOnAPhoneOfItsOwnReplacesEverything() {
@@ -115,7 +116,6 @@ class BackupTest {
         assertTrue(r.family.adminCodes["1"]!!.matches("2468"))
         assertEquals(home.chores, r.family.chores)
         assertEquals(homeLogs.map { it.copy(remoteId = null) }, r.logs)
-        assertEquals(mapOf("2" to 4), r.puzzleLevels)
         assertEquals(listOf(Dare("2", "3", trash.id, "2026-11-01")), r.dares)
         assertEquals(4, r.family.nextPlayerId)
         assertEquals("2 players, 2 chores, 3 chores logged", r.counts.describe())
@@ -131,7 +131,7 @@ class BackupTest {
     private val familyLogs = listOf(log("f1", "11", "RILEY", "kitchen-dishes", now - 2 * day + 3_600_000))
 
     @Test fun mergingMatchesPeopleByUsernameAndKeepsTheFamilysAdmins() {
-        val m = Backup.merge(family, family.chores!!, familyLogs, emptyMap(), backup(), zone, now)
+        val m = Backup.merge(family, family.chores!!, familyLogs, backup(), zone, now)
         val byName = m.family.members.associateBy { it.name.lowercase() }
         assertEquals("11", byName.getValue("riley").id)          // matched, not duplicated
         assertEquals("RILEY", byName.getValue("riley").name)     // the family's spelling stays
@@ -145,7 +145,7 @@ class BackupTest {
     }
 
     @Test fun mergingMapsChoresByNameThenId() {
-        val m = Backup.merge(family, family.chores!!, familyLogs, emptyMap(), backup(), zone, now)
+        val m = Backup.merge(family, family.chores!!, familyLogs, backup(), zone, now)
         val chores = m.family.chores!!
         // "do the dishes" is already on the list as kitchen-dishes; "take out the trash" has an id the family uses for something else.
         assertEquals(3, chores.size)
@@ -157,7 +157,7 @@ class BackupTest {
     }
 
     @Test fun mergingSkipsWhatTheFamilyAlreadyHas() {
-        val m = Backup.merge(family, family.chores!!, familyLogs, emptyMap(), backup(), zone, now)
+        val m = Backup.merge(family, family.chores!!, familyLogs, backup(), zone, now)
         // riley's dishes two days ago is already in the family's history (same person, chore and day).
         assertEquals(2, m.newLogs.size)
         assertTrue(m.newLogs.none { it.playerId == "11" && it.choreId == "kitchen-dishes" })
@@ -167,13 +167,13 @@ class BackupTest {
         assertTrue(m.newLogs.all { it.remoteId == null })        // so sync pushes them
         // A log the server already has is never added twice, wherever it came from.
         val withRemote = familyLogs + log("x", "11", "RILEY", "z", 0, remote = "r-1")
-        assertTrue(Backup.merge(family, family.chores!!, withRemote, emptyMap(), backup(), zone, now).newLogs.none { it.timestamp == now - 2 * day })
+        assertTrue(Backup.merge(family, family.chores!!, withRemote, backup(), zone, now).newLogs.none { it.timestamp == now - 2 * day })
     }
 
     @Test fun aFamilyWithNoAdminTakesTheBackupsAdmins() {
         // What the family looked like before admins existed: players from 0.3.x, nobody in charge.
         val old = Family(members = listOf(Player("1", "bekindhearted"), Player("2", "riley")), nextPlayerId = 3)
-        val m = Backup.merge(old, emptyList(), emptyList(), emptyMap(), backup(), zone, now)
+        val m = Backup.merge(old, emptyList(), emptyList(), backup(), zone, now)
         val pat = m.family.members.single { it.name == "pat" }
         assertTrue(pat.isAdmin)
         assertFalse(pat.plays)
@@ -184,30 +184,32 @@ class BackupTest {
 
     @Test fun someoneRemovedFromTheFamilyComesBackAsSomeoneNew() {
         val f = family.copy(removed = setOf("3"))
-        val m = Backup.merge(f, f.chores!!, familyLogs, emptyMap(), backup(), zone, now)
+        val m = Backup.merge(f, f.chores!!, familyLogs, backup(), zone, now)
         val sam = m.family.members.single { it.name == "sam" }
         assertFalse(sam.id == "3")
         assertTrue(m.newLogs.any { it.playerId == sam.id })
     }
 
     @Test fun aMergeSaysWhatWasNewAndWhatWasAlreadyHere() {
-        val m = Backup.merge(family, family.chores!!, familyLogs, emptyMap(), backup(), zone, now)
+        val m = Backup.merge(family, family.chores!!, familyLogs, backup(), zone, now)
         // riley was here; pat and sam are new. dishes matched by name; trash came in under a fresh id.
         assertEquals("2 players added (1 already here), 1 chore added (1 already here), 2 chores logged", m.counts.describe())
-        val again = Backup.merge(m.family, m.family.chores!!, familyLogs + m.newLogs, emptyMap(), backup(), zone, now)
+        val again = Backup.merge(m.family, m.family.chores!!, familyLogs + m.newLogs, backup(), zone, now)
         assertEquals("no new players (2 already here), no new chores (2 already here), 0 chores logged", again.counts.describe())
     }
 
-    @Test fun puzzleLevelsKeepTheHigherOfTheTwo() {
-        val m = Backup.merge(family, family.chores!!, familyLogs, mapOf("11" to 2), backup(), zone, now)
-        assertEquals(4, m.puzzleLevels["11"])
-        val m2 = Backup.merge(family, family.chores!!, familyLogs, mapOf("11" to 9), backup(), zone, now)
-        assertEquals(9, m2.puzzleLevels["11"])
+    @Test fun aBackupWithPuzzleLevelsFromBeforeTheGamesLeftStillRestores() {
+        val b = backup()
+        val text = Backup.encode(b).replaceFirst("{", """{"puzzleLevels":{"2":4},""")
+        assertEquals(b, Backup.decode(text))
+        assertEquals(Backup.replace(b).family, Backup.replace(Backup.decode(text)).family)
+        assertEquals(Backup.merge(family, family.chores!!, familyLogs, b, zone, now).counts,
+            Backup.merge(family, family.chores!!, familyLogs, Backup.decode(text), zone, now).counts)
     }
 
     @Test fun mergingTheSameBackupTwiceAddsNothingTheSecondTime() {
-        val m = Backup.merge(family, family.chores!!, familyLogs, emptyMap(), backup(), zone, now)
-        val again = Backup.merge(m.family, m.family.chores!!, familyLogs + m.newLogs, emptyMap(), backup(), zone, now)
+        val m = Backup.merge(family, family.chores!!, familyLogs, backup(), zone, now)
+        val again = Backup.merge(m.family, m.family.chores!!, familyLogs + m.newLogs, backup(), zone, now)
         assertEquals(0, again.newLogs.size)
         assertEquals(0, again.counts.players)
         assertEquals(0, again.counts.chores)
@@ -247,12 +249,12 @@ class BackupTest {
     }
 
     @Test fun anIosBackupMergesIntoAnAndroidFamilyAndSavesBackTheSame() {
-        val m = Backup.merge(family, family.chores!!, familyLogs, emptyMap(), ios, denver, ios.exportedAt)
+        val m = Backup.merge(family, family.chores!!, familyLogs, ios, denver, ios.exportedAt)
         assertEquals("11", m.family.members.single { it.name.equals("riley", true) }.id)
         assertTrue(m.newLogs.size in 280..292)
         // An Android backup of the restored phone reads back to the same game.
         val r = Backup.replace(ios)
-        val again = Backup.decode(Backup.encode(Backup.make(r.family, r.family.chores!!, r.logs, emptyList(), r.puzzleLevels,
+        val again = Backup.decode(Backup.encode(Backup.make(r.family, r.family.chores!!, r.logs, emptyList(),
             "android-public", "0.4.0", ios.exportedAt)))
         assertEquals(ios.members, again.members)
         assertEquals(ios.chores, again.chores)

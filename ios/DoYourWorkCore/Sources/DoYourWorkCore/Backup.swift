@@ -43,7 +43,8 @@ public struct Backup: Codable, Equatable {
     public var nextPlayerId: Int
     public var logs: [Log]
     public var dares: [DareRow]
-    public var puzzleLevels: [String: Int]
+    // Older backups also carry "puzzleLevels", from the games the app used to have. It's no longer
+    // written, and reading skips it like any other key it doesn't know.
 
     public enum ReadError: Error, Equatable {
         case notABackup
@@ -59,7 +60,7 @@ public struct Backup: Codable, Equatable {
     // MARK: Making one
 
     public init(members: [Player], codes: [String: AdminCode], chores: [Chore], choreAdded: [String: Date], memberJoined: [String: Date],
-                nextPlayerId: Int, logs: [ChoreLog], dares: [Dare], puzzleLevels: [String: Int], source: String, appVersion: String,
+                nextPlayerId: Int, logs: [ChoreLog], dares: [Dare], source: String, appVersion: String,
                 now: Date = Date(), id: String = UUID().uuidString) {
         type = Self.typeName; version = Self.currentVersion; self.id = id
         exportedAt = Self.ms(now); self.source = source; self.appVersion = appVersion
@@ -74,7 +75,6 @@ public struct Backup: Codable, Equatable {
                                    choreName: $0.choreName, points: $0.points, minutes: $0.minutes, status: $0.status,
                                    timestamp: Self.ms($0.timestamp), parentPick: $0.parentPick) }
         self.dares = dares.map { DareRow(from: $0.from, target: $0.target, choreId: $0.choreId, day: $0.day) }
-        self.puzzleLevels = puzzleLevels
     }
 
     public func data() throws -> Data {
@@ -115,7 +115,6 @@ public struct Backup: Codable, Equatable {
         nextPlayerId = try c.decodeIfPresent(Int.self, forKey: .nextPlayerId) ?? 1
         logs = try c.decodeIfPresent([Log].self, forKey: .logs) ?? []
         dares = try c.decodeIfPresent([DareRow].self, forKey: .dares) ?? []
-        puzzleLevels = try c.decodeIfPresent([String: Int].self, forKey: .puzzleLevels) ?? [:]
     }
 
     // MARK: What's in it

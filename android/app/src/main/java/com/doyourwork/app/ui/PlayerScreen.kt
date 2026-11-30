@@ -205,10 +205,6 @@ fun PlayerScreen(
     canDare: Boolean = false,
     /** Their photo and border, in settings; null on someone else's profile. */
     onEditLook: (() -> Unit)? = null,
-    /** Opens the puzzle; offered once today's card is submitted. */
-    onPuzzle: () -> Unit = {},
-    /** Opens snake, the second game; offered alongside the puzzle. */
-    onSnake: () -> Unit = {},
 ) {
     val now = remember(logs, cards) { vm.now() }
     val card = vm.cardFor(player.id, cards, logs)
@@ -268,8 +264,7 @@ fun PlayerScreen(
             }
             bonusPicking -> Picker(player.id, pickFrom.orEmpty(), bonus = true, drafts = vm.pickDrafts)
             else -> {
-                CardRun(vm, player, card, logs, todays, others, hinge, bonusLeft = vm.store.pool.count { it.id !in taken },
-                    onPuzzle = onPuzzle, onSnake = onSnake) { bonusPicking = true }
+                CardRun(vm, player, card, logs, todays, others, hinge, bonusLeft = vm.store.pool.count { it.id !in taken }) { bonusPicking = true }
             }
         }
     }
@@ -385,8 +380,6 @@ private fun CardRun(
     others: Map<String, String>,
     hinge: Hinge?,
     bonusLeft: Int,
-    onPuzzle: () -> Unit,
-    onSnake: () -> Unit,
     onBonus: () -> Unit,
 ) {
     val fb = LocalFeedback.current
@@ -458,7 +451,7 @@ private fun CardRun(
                     if (lost.isNotEmpty()) Text("Someone else got to the ones marked taken first, so they won't be sent.",
                         style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 8.dp))
                     Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("The puzzle opens once you send your card.", style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.weight(1f))
                         Text("Change my picks", color = Ink, fontWeight = FontWeight.Bold,
                             modifier = Modifier.clickable { fb.tap(); vm.clearCard(player) }.padding(vertical = 14.dp, horizontal = 4.dp))
                     }
@@ -485,20 +478,12 @@ private fun CardRun(
                     Text(line, color = lineColor, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
                     if (rejected > 0) Text("You can redo the turned-down ones in a bonus round.",
                         style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp))
-                    val minutesLeft = com.doyourwork.app.engine.PuzzleTime.minutesLeft(vm.puzzleUsedMs(player.id))
-                    if (minutesLeft > 0) {
-                        val level = vm.puzzleLevel(player.id)
-                        val best = vm.snakeBest(player.id)
-                        // The time left gets its own line, so each button is just its game.
-                        Text("${Phrase.count(minutesLeft, "minute")} of games left today", color = Done, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 4.dp).padding(top = 8.dp, bottom = 4.dp))
-                        MainButton("Clear the grid · level $level") { fb.unlock(); onPuzzle() }
-                        // The second game, sharing the same 30 minutes.
-                        SoftButton(if (best > 0) "Eat the dots · best $best" else "Eat the dots") { fb.unlock(); onSnake() }
-                    } else {
-                        Text("That's your 30 minutes of games for today. See you tomorrow!", color = Done,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 18.dp))
-                    }
+                    // The games are apps of their own now: these open them, or their Play Store page.
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Text("Done for today. Time for a game?", color = Done, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 4.dp).padding(top = 8.dp, bottom = 4.dp))
+                    MainButton("Play Clear the Grid") { fb.unlock(); GameApp.CLEAR_THE_GRID.open(ctx) }
+                    SoftButton("Play Eat the Prey") { fb.unlock(); GameApp.EAT_THE_PREY.open(ctx) }
                     if (bonusLeft > 0) SoftButton("Do a bonus round") { fb.tap(); onBonus() }
                 }
             }

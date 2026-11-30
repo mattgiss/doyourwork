@@ -97,7 +97,7 @@ final class AppStore: ObservableObject {
             d = d.appendingPathComponent("ui-testing", isDirectory: true)
             if launchArguments.contains("-resetData") {
                 try? FileManager.default.removeItem(at: d)
-                for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(puzzleKey) || key.hasPrefix("ui-testing.") {
+                for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("ui-testing.") {
                     UserDefaults.standard.removeObject(forKey: key)
                 }
             }
@@ -161,11 +161,6 @@ final class AppStore: ObservableObject {
                 save("logs.json", self.logs)
             }
         }
-        // `-puzzleSecondsLeft N`: every player starts with only N seconds of today's puzzle time.
-        if Self.uiTesting, let i = Self.launchArguments.firstIndex(of: "-puzzleSecondsLeft"),
-           i + 1 < Self.launchArguments.count, let left = Double(Self.launchArguments[i + 1]) {
-            for m in self.members { UserDefaults.standard.removeObject(forKey: Self.puzzleTimeKey + m.id); playedPuzzle(m.id, seconds: PuzzleTime.secondsPerDay - left) }
-        }
         #endif
     }
 
@@ -223,8 +218,8 @@ final class AppStore: ObservableObject {
             try? FileManager.default.removeItem(at: Self.dir.appendingPathComponent(name))
         }
         let defaults = UserDefaults.standard
-        // Puzzle levels too: player ids start again from 1, so a new player would inherit an old one's level.
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("seen_level_") || key.hasPrefix(Self.puzzleKey) || key.hasPrefix(Self.puzzleTimeKey) || key.hasPrefix(Self.snakeKey) {
+        // Player ids start again from 1, so a new player would inherit an old one's level.
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("seen_level_") || Self.legacyGameKeyPrefixes.contains(where: key.hasPrefix) {
             defaults.removeObject(forKey: key)
         }
         cards = [:]; logs = []; members = []; pool = starterChores
@@ -430,9 +425,7 @@ final class AppStore: ObservableObject {
         settings.adminCodes[member.id] = nil
         settings.memberJoined[member.id] = nil
         UserDefaults.standard.removeObject(forKey: "seen_level_\(member.id)")
-        UserDefaults.standard.removeObject(forKey: Self.puzzleKey + member.id)
-        UserDefaults.standard.removeObject(forKey: Self.puzzleTimeKey + member.id)
-        UserDefaults.standard.removeObject(forKey: Self.snakeKey + member.id)
+        for prefix in Self.legacyGameKeyPrefixes { UserDefaults.standard.removeObject(forKey: prefix + member.id) }
         familyChanged()
     }
 
@@ -525,59 +518,9 @@ final class AppStore: ObservableObject {
         familyChanged()
     }
 
-    // MARK: Puzzle
-
-    /// The levels for the puzzle unlocked by a submitted card (`native/puzzles.json`).
-    let puzzlePack: PuzzlePack = {
-        let url = Bundle.main.url(forResource: "puzzles", withExtension: "json")!
-        return try! PuzzlePack(json: Data(contentsOf: url))
-    }()
-    /// Puzzle progress is kept apart for UI tests too.
-    private static let puzzleKey = uiTesting ? "ui-testing.puzzle_level_" : "puzzle_level_"
-
-    /// The puzzle level a player plays next (1 until they clear one). Kept on this phone.
-    func puzzleLevel(_ playerId: String) -> Int { max(1, UserDefaults.standard.integer(forKey: Self.puzzleKey + playerId)) }
-
-    /// A player cleared `level`: the next one is unlocked. Replaying an old level changes nothing.
-    func puzzleCleared(_ playerId: String, _ level: Int) {
-        guard level >= puzzleLevel(playerId) else { return }
-        objectWillChange.send()
-        UserDefaults.standard.set(level + 1, forKey: Self.puzzleKey + playerId)
-    }
-
-    /// Puzzle time played today, per player (`PuzzleTime`). Kept on this phone; never synced.
-    private static let puzzleTimeKey = uiTesting ? "ui-testing.puzzle_time_" : "puzzle_time_"
-
-    private func puzzleTime(_ playerId: String) -> PuzzleTime? {
-        PuzzleTime(stored: UserDefaults.standard.string(forKey: Self.puzzleTimeKey + playerId))
-    }
-
-    func puzzleSecondsLeft(_ playerId: String, now: Date = Date()) -> Double { PuzzleTime.secondsLeft(puzzleTime(playerId), now: now) }
-    func puzzleMinutesLeft(_ playerId: String, now: Date = Date()) -> Int { PuzzleTime.minutesLeft(puzzleTime(playerId), now: now) }
-
-    /// Counts `seconds` of play. Quiet on purpose: the puzzle ticks every second, and redrawing
-    /// every screen that often is wasted work. Call `puzzleTimeShown()` when it's worth a redraw.
-    func playedPuzzle(_ playerId: String, seconds: Double, now: Date = Date()) {
-        let r = PuzzleTime.adding(seconds, to: puzzleTime(playerId), now: now)
-        UserDefaults.standard.set(r.stored, forKey: Self.puzzleTimeKey + playerId)
-    }
-
-    func puzzleTimeShown() { objectWillChange.send() }
-
-    // MARK: Snake
-
-    /// Each player's best snake score. Kept on this phone; never synced.
-    private static let snakeKey = uiTesting ? "ui-testing.snake_best_" : "snake_best_"
-
-    func snakeBest(_ playerId: String) -> Int { UserDefaults.standard.integer(forKey: Self.snakeKey + playerId) }
-
-    /// Records a finished game. Returns true when it beats the player's best.
-    @discardableResult
-    func snakeFinished(_ playerId: String, score: Int) -> Bool {
-        guard score > snakeBest(playerId) else { return false }
-        UserDefaults.standard.set(score, forKey: Self.snakeKey + playerId)
-        return true
-    }
+    /// Where the puzzle and snake, since moved to apps of their own, kept levels, time played and
+    /// best scores. Nothing writes them now; erasing the phone and removing someone still clear them.
+    private static let legacyGameKeyPrefixes = ["puzzle_level_", "puzzle_time_", "snake_best_"]
 
     /// True the first time a player's screen shows a level higher than the last one it showed.
     func isNewLevel(_ playerId: String, _ level: Int) -> Bool {

@@ -77,12 +77,12 @@ class BorderTest {
         val p = Player("1", "mom", isAdmin = true, photo = jpeg, border = "crown")
         val code = AdminCode.make("2468", salt = "s")!!
         val family = Family(members = listOf(p), adminCodes = mapOf("1" to code))
-        val b = Backup.decode(Backup.encode(Backup.make(family, emptyList(), emptyList(), emptyList(), emptyMap(), "android", "test", 0)))
+        val b = Backup.decode(Backup.encode(Backup.make(family, emptyList(), emptyList(), emptyList(), "android", "test", 0)))
         val back = Backup.replace(b).family.members.first()
         assertEquals(jpeg, back.photo)
         assertEquals("crown", back.border)
         // Merged into another family, the person keeps them too.
-        val merged = Backup.merge(Family(), emptyList(), emptyList(), emptyMap(), b, java.time.ZoneId.of("UTC"), 0).family.members.first()
+        val merged = Backup.merge(Family(), emptyList(), emptyList(), b, java.time.ZoneId.of("UTC"), 0).family.members.first()
         assertEquals(jpeg, merged.photo)
         assertEquals("crown", merged.border)
     }

@@ -160,10 +160,6 @@ fun Modifier.panel(shape: Shape): Modifier = when (Themes.appearance) {
     Appearance.LIGHT -> shadow(3.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f)).background(SurfaceDark, shape)
     Appearance.DARK -> background(SurfaceDark, shape)
 }
-/** The puzzle's two colours of block. */
-val BlockA: Color get() = if (Themes.current.isClear) Color(0xFFD90015) else Themes.current.main
-val BlockB: Color get() = if (Themes.current.isClear) Color(0xFF45AAC0) else lerp(Themes.current.sub, Themes.current.text, 0.35f)
-
 /** A run of colours that list rows step down, Clear-style, with the colour for text on them. */
 data class Palette(val stops: List<Color>, val ink: Color) {
     /** Row [index] of [count]: as in Clear, a small step per row; a long list spreads the whole gradient out. */

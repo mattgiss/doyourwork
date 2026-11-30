@@ -35,7 +35,8 @@ data class BackupFile(
     val nextPlayerId: Int = 1,
     val logs: List<Log> = emptyList(),
     val dares: List<BDare> = emptyList(),
-    val puzzleLevels: Map<String, Int> = emptyMap(),
+    // Older backups also carry "puzzleLevels", from the games the app used to have. It's no longer
+    // written, and reading skips it like any other key it doesn't know.
 ) {
     @Serializable data class Code(val id: String, val salt: String, val hash: Long)
 
@@ -106,7 +107,7 @@ object Backup {
             "this backup has no admin, so it can't be restored here. nothing changed." else null
 
     /** Everything this phone knows, as a backup. */
-    fun make(family: Family, pool: List<Chore>, logs: List<ChoreLog>, dares: List<Dare>, puzzleLevels: Map<String, Int>,
+    fun make(family: Family, pool: List<Chore>, logs: List<ChoreLog>, dares: List<Dare>,
              source: String, appVersion: String, now: Long) = BackupFile(
         exportedAt = now, source = source, appVersion = appVersion,
         members = family.members,
@@ -117,11 +118,10 @@ object Backup {
         logs = logs.map { BackupFile.Log(it.id, it.remoteId, it.playerId, it.playerName, it.choreId, it.choreName,
             it.points, it.minutes, it.status, it.timestamp, it.parentPick) },
         dares = dares.map { BackupFile.BDare(it.from, it.target, it.choreId, it.day) },
-        puzzleLevels = puzzleLevels,
     )
 
     /** The public app's restore: the backup replaces everything on the phone. Check [replaceProblem] first. */
-    data class Replaced(val family: Family, val logs: List<ChoreLog>, val dares: List<Dare>, val puzzleLevels: Map<String, Int>, val counts: RestoreCounts)
+    data class Replaced(val family: Family, val logs: List<ChoreLog>, val dares: List<Dare>, val counts: RestoreCounts)
 
     fun replace(b: BackupFile): Replaced {
         val ids = (b.members.map { it.id } + b.logs.map { it.playerId }).mapNotNull { it.toIntOrNull() }
@@ -138,20 +138,20 @@ object Backup {
             it.points, it.minutes, it.status, it.timestamp, it.parentPick) }
         // Dares come along: the public app makes none, but the points the settled ones earned still count.
         val dares = b.dares.map { Dare(it.from, it.target, it.choreId, it.day) }
-        return Replaced(family, logs, dares, b.puzzleLevels, RestoreCounts(b.players, b.chores.size, logs.size))
+        return Replaced(family, logs, dares, RestoreCounts(b.players, b.chores.size, logs.size))
     }
 
     /** A family restore: what to add to the family and its logs. */
-    data class Merged(val family: Family, val newLogs: List<ChoreLog>, val puzzleLevels: Map<String, Int>, val counts: RestoreCounts)
+    data class Merged(val family: Family, val newLogs: List<ChoreLog>, val counts: RestoreCounts)
 
     /**
      * Merges a backup into a family that may already have players and history. Members are
      * matched by username; chores by name, then id; logs are skipped when the family already has
      * them (same server row, or the same person doing the same chore on the same day). The
      * family's admins and codes are never changed — unless it has none yet, when the backup's
-     * admins come in with their codes. Dares aren't merged. Puzzle levels take the higher of the two.
+     * admins come in with their codes. Dares aren't merged.
      */
-    fun merge(family: Family, pool: List<Chore>, logs: List<ChoreLog>, puzzleLevels: Map<String, Int>,
+    fun merge(family: Family, pool: List<Chore>, logs: List<ChoreLog>,
               b: BackupFile, zone: ZoneId, now: Long): Merged {
         val adoptAdmins = !family.isSetUp
         val members = family.members.toMutableList()
@@ -215,15 +215,12 @@ object Backup {
                 l.points, l.minutes, l.status, l.timestamp, l.parentPick)
         }
 
-        val levels = puzzleLevels.toMutableMap()
-        for ((id, lvl) in b.puzzleLevels) playerMap[id]?.let { levels[it] = maxOf(levels[it] ?: 1, lvl) }
-
         val merged = family.copy(
             members = members, adminCodes = codes, memberJoined = joined,
             chores = if (choresAdded > 0) chores else family.chores,
             choreAdded = added, nextPlayerId = next,
         )
         val playersHere = b.members.count { m -> m.plays && family.members.any { it.name.equals(m.name, ignoreCase = true) } }
-        return Merged(merged, newLogs, levels, RestoreCounts(playersAdded, choresAdded, newLogs.size, playersHere, b.chores.size - choresAdded))
+        return Merged(merged, newLogs, RestoreCounts(playersAdded, choresAdded, newLogs.size, playersHere, b.chores.size - choresAdded))
     }
 }

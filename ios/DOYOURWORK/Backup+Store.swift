@@ -13,11 +13,9 @@ extension AppStore {
     }
 
     func makeBackup(now: Date = Date()) -> Backup {
-        var levels: [String: Int] = [:]
-        for m in members { let l = puzzleLevel(m.id); if l > 1 { levels[m.id] = l } }
-        return Backup(members: members, codes: settings.adminCodes, chores: pool, choreAdded: settings.choreAdded,
-                      memberJoined: settings.memberJoined, nextPlayerId: settings.nextPlayerId, logs: logs, dares: dares,
-                      puzzleLevels: levels, source: Self.backupSource, appVersion: AppInfo.version, now: now)
+        Backup(members: members, codes: settings.adminCodes, chores: pool, choreAdded: settings.choreAdded,
+               memberJoined: settings.memberJoined, nextPlayerId: settings.nextPlayerId, logs: logs, dares: dares,
+               source: Self.backupSource, appVersion: AppInfo.version, now: now)
     }
 
     /// What restoring `backup` here would do, in words, for the confirmation before it happens.
@@ -38,14 +36,6 @@ extension AppStore {
         // Linked, it joins what the family's phones share; on its own, the phone becomes the backup.
         isLinked ? restoreIntoFamily(backup) : restoreReplacing(backup)
     }
-
-    private func setPuzzleLevels(_ levels: [String: Int], idMap: [String: String]) {
-        for (id, level) in levels {
-            guard let target = idMap[id] else { continue }
-            if level > puzzleLevel(target) { puzzleCleared(target, level - 1) }
-        }
-    }
-
 
     private func restoreReplacing(_ b: Backup) -> String {
         // Nobody could unlock the admin area afterwards. Android refuses these too.
@@ -68,7 +58,6 @@ extension AppStore {
         shared = dares.mapValues { LocalEntry(items: $0, updatedAt: now, dirty: true) }
         settings = next
         familyChanged()
-        setPuzzleLevels(b.puzzleLevels, idMap: Dictionary(b.members.map { ($0.id, $0.id) }, uniquingKeysWith: { a, _ in a }))
         return "Restored: \(b.summary)."
     }
 
@@ -95,7 +84,6 @@ extension AppStore {
         pool += plan.newChores
         logs += plan.newLogs
         settings = next
-        setPuzzleLevels(b.puzzleLevels, idMap: plan.idMap)
         markRestored(b.id)
         familyChanged()
         return plan.isEmpty ? "Nothing new. Everything in this backup is already here." : "Restored: \(plan.summary)."
