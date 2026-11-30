@@ -119,7 +119,7 @@ class StoreScreenshotsTest {
                 page("Family")
                 tapTile("broomrider")
             }
-            tap("Suggest a 25-minute card")
+            tap("Suggest a card")
             shot("03-pick-chores")
 
             // 4. The card, partly checked off.

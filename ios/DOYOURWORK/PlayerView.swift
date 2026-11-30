@@ -31,6 +31,13 @@ struct PlayerView: View {
         // One chore, one person, per day: what the other players have in today.
         let others = store.takenByOthers(player.id)
         let taken = Engine.standingToday(statusToday).union((card?.choreIds ?? []).filter { statusToday[$0] == nil }).union(others.keys)
+        // Picking (a day's card, or a bonus round): the chores to pick from. Its minutes and buttons
+        // sit in the card at the top, the chores fill the rest.
+        let picking: (pool: [EnrichedChore], bonus: Bool)? =
+            daring && canDare ? nil
+            : card == nil ? (store.pickable(player.id).filter { others[$0.id] == nil }, false)
+            : bonusPicking ? (store.pickable(player.id).filter { !taken.contains($0.id) }, true)
+            : nil
         VStack(spacing: 0) {
             // Who this is: their face, name and this week's points, then their version and streak,
             // on a rounded card of the theme's main colour.
@@ -92,6 +99,12 @@ struct PlayerView: View {
                     }
                 }
                 CompactStats(rank: store.rank(player.id), streak: store.streak(player.id))
+                if let picking {
+                    PickerControls(playerId: player.id, pool: picking.pool, bonus: picking.bonus) { chosen in
+                        if picking.bonus { store.logBonus(player, chosen); fb.submit(); bonusPicking = false }
+                        else { store.lockIn(player, chosen); fb.lockIn() }
+                    }
+                }
             }
             .foregroundStyle(Palette.heat.ink).tint(Palette.heat.ink)
             .padding(.horizontal, 14).padding(.vertical, 8)
@@ -101,20 +114,16 @@ struct PlayerView: View {
             if daring && canDare {
                 DarePicker(target: player) { daring = false }
             } else if let card {
-                if bonusPicking {
-                    PickerView(playerId: player.id, pool: store.pickable(player.id).filter { !taken.contains($0.id) }, bonus: true) { chosen in
-                        store.logBonus(player, chosen); fb.submit(); bonusPicking = false
-                    }
+                if bonusPicking, let picking {
+                    PickerView(playerId: player.id, pool: picking.pool, bonus: true)
                 } else {
                     CardRunView(player: player, card: card, todays: todays, others: others,
                                 bonusLeft: store.pool.filter { !taken.contains($0.id) }.count) { bonusPicking = true }
                 }
             } else {
-                PickerView(playerId: player.id, pool: store.pickable(player.id).filter { others[$0.id] == nil }, bonus: false,
+                PickerView(playerId: player.id, pool: picking?.pool ?? [], bonus: false,
                            notes: (store.rejectedToday(player.id) ? ["Today's earlier chores were turned down, so let's build a new card."] : [])
-                               + (others.isEmpty ? [] : ["Someone else already has \(others.count == 1 ? "one" : "\(others.count)") of today's chores."])) { chosen in
-                    store.lockIn(player, chosen); fb.lockIn()
-                }
+                               + (others.isEmpty ? [] : ["Someone else already has \(others.count == 1 ? "one" : "\(others.count)") of today's chores."]))
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -131,15 +140,16 @@ struct PlayerView: View {
     }
 }
 
+/// The chores to pick from, two across. What's picked is kept in the store (`pickDrafts`), where
+/// `PickerControls`, in the card at the top, adds them up and locks them in.
 private struct PickerView: View {
     @EnvironmentObject var store: AppStore
-    let playerId: String
     @EnvironmentObject var fb: Feedback
+    let playerId: String
     let pool: [EnrichedChore]
     let bonus: Bool
     /// Shown above the list when there's something the player should know before picking.
     var notes: [String] = []
-    let onConfirm: ([EnrichedChore]) -> Void
     /// Half-picked cards live in the store, so they outlive this view being rebuilt (an iPad
     /// resized in split view, a foldable changing layout). As on Android (`pickDrafts`).
     private var draftKey: String { "\(playerId)|\(bonus)" }
@@ -147,60 +157,94 @@ private struct PickerView: View {
         get { store.pickDrafts[draftKey] ?? [] }
         nonmutating set { store.pickDrafts[draftKey] = newValue }
     }
-    @State private var suggested: Set<String> = []
+
+    var body: some View {
+        let total = pool.filter { picked.contains($0.id) }.reduce(0) { $0 + $1.currentMinutes }
+        let remaining = bonus ? Int.max : Engine.dailyMinutes - total
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                Text(bonus ? "Did a bit extra today? Pick what you did. Every chore still earns its points." : "Pick what you'd like to do today, then fill it up to \(Engine.dailyMinutes) minutes.")
+                    .font(.app(.callout)).foregroundStyle(Color.done).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 14)
+                ForEach(notes, id: \.self) { note in
+                    Text(note).font(.app(.footnote)).foregroundStyle(Theme.warn).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 10)
+                }
+                LazyVGrid(columns: ChoreTile.columns, spacing: 10) {
+                    ForEach(Array(pool.enumerated()), id: \.element.id) { i, c in
+                        let isPicked = picked.contains(c.id)
+                        ChoreTile(name: c.name, minutes: c.currentMinutes, escalLevel: c.escalLevel, checked: isPicked,
+                                  index: i, count: pool.count, picking: true) {
+                            if isPicked { fb.tick(false); picked.removeAll { $0 == c.id } }
+                            else if c.currentMinutes <= remaining { fb.tick(true); picked.append(c.id) }
+                            else { fb.error() }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 16)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+/// What's picked so far, in the card at the top of the profile: the minutes and how full the card
+/// is, "Suggest a card" (or "Fill it up"), and "Lock in my card" (or, in a bonus round, "Log
+/// these chores"). As on Android (`PickerControls`).
+private struct PickerControls: View {
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var fb: Feedback
+    let playerId: String
+    let pool: [EnrichedChore]
+    let bonus: Bool
+    let onConfirm: ([EnrichedChore]) -> Void
+    private var draftKey: String { "\(playerId)|\(bonus)" }
+    private var picked: [String] {
+        get { store.pickDrafts[draftKey] ?? [] }
+        nonmutating set { store.pickDrafts[draftKey] = newValue }
+    }
 
     var body: some View {
         let chosen = pool.filter { picked.contains($0.id) }
         let total = chosen.reduce(0) { $0 + $1.currentMinutes }
-        let remaining = bonus ? Int.max : Engine.dailyMinutes - total
         let ready = Engine.cardReady(chosen: chosen, pool: pool, bonus: bonus)
-        VStack(spacing: 0) {
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    Text(bonus ? "Did a bit extra today? Pick what you did. Every chore still earns its points." : "Pick what you'd like to do today, then fill it up to \(Engine.dailyMinutes) minutes.")
-                        .font(.app(.callout)).foregroundStyle(Color.done).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 14)
-                    ForEach(notes, id: \.self) { note in
-                        Text(note).font(.app(.footnote)).foregroundStyle(Theme.warn).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 10)
+        let ink = Palette.heat.ink
+        VStack(alignment: .leading, spacing: 8) {
+            Text(bonus ? Phrase.count(total, "minute") : "\(total) of \(Engine.dailyMinutes) minutes")
+                .font(.app(.headline)).fontWeight(.black)
+                .padding(.top, 4)
+            if !bonus {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(ink.opacity(0.25))
+                        Capsule().fill(ink).frame(width: g.size.width * min(1, CGFloat(total) / CGFloat(Engine.dailyMinutes)))
                     }
-                    LazyVGrid(columns: ChoreTile.columns, spacing: 10) {
-                    ForEach(Array(pool.enumerated()), id: \.element.id) { i, c in
-                        let isPicked = picked.contains(c.id)
-                        ChoreTile(name: c.name, minutes: c.currentMinutes, escalLevel: c.escalLevel, checked: isPicked,
-                                 index: i, count: pool.count, picking: true) {
-                            if isPicked { fb.tick(false); picked.removeAll { $0 == c.id }; suggested.remove(c.id) }
-                            else if c.currentMinutes <= remaining { fb.tick(true); picked.append(c.id); suggested.remove(c.id) }
-                            else { fb.error() }
-                        }
-                    }
-                    }
-                    .padding(.horizontal, 16)
                 }
+                .frame(height: 6)
+                .animation(.easeOut(duration: 0.2), value: total)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(bonus ? Phrase.count(total, "minute") : "\(total) of \(Engine.dailyMinutes) minutes").font(.app(.title3)).fontWeight(.black)
-                    Spacer()
-                }
-                .padding(.horizontal, 20).padding(.vertical, 10)
+            HStack(spacing: 8) {
                 if !bonus {
-                    // How full the card is, as a strip of the gradient across the screen.
-                    GeometryReader { g in
-                        Rectangle().fill(LinearGradient(colors: Palette.heat.stops, startPoint: .leading, endPoint: .trailing))
-                            .frame(width: g.size.width * min(1, CGFloat(total) / CGFloat(Engine.dailyMinutes)))
-                    }
-                    .frame(height: 4).background(Color.surface)
-                    .animation(.easeOut(duration: 0.2), value: total)
-                    OutlineButton(label: chosen.isEmpty ? "Suggest a \(Engine.dailyMinutes)-minute card" : "Fill it up to \(Engine.dailyMinutes) minutes") {
+                    Button {
                         fb.fill()
-                        let next = Engine.suggestFill(pickedIds: picked, pool: pool)
-                        suggested = suggested.intersection(next).union(next.filter { !picked.contains($0) })
-                        picked = next
+                        picked = Engine.suggestFill(pickedIds: picked, pool: pool)
+                    } label: {
+                        Text(chosen.isEmpty ? "Suggest a card" : "Fill it up")
+                            .font(.app(.callout)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(ink)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(ink.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
+                    .buttonStyle(BandPress())
                 }
-                TermButton(label: ready ? (bonus ? "Log \(chosen.count == 1 ? "this chore" : "these \(chosen.count) chores")" : "Lock in my card")
-                           : !chosen.isEmpty ? "Add a few more to reach \(Engine.dailyMinutes) minutes" : bonus ? "Pick the chores you did" : "Pick some chores, or let me suggest some",
-                           enabled: ready) { store.pickDrafts[draftKey] = nil; onConfirm(chosen) }
+                Button { store.pickDrafts[draftKey] = nil; onConfirm(chosen) } label: {
+                    Text(ready && bonus ? "Log \(chosen.count == 1 ? "this chore" : "these \(chosen.count) chores")"
+                         : bonus ? "Pick the chores you did" : "Lock in my card")
+                        .font(.app(.callout)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(Palette.heat.stops[0].opacity(ready ? 1 : 0.7))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(ink.opacity(ready ? 1 : 0.45), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(BandPress()).disabled(!ready)
+                .accessibilityIdentifier("main")
             }
         }
         // Chime once when the card first becomes a full day.

@@ -1,5 +1,8 @@
 package com.doyourwork.app.ui
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -127,6 +130,8 @@ fun ProfileHeader(
     onDare: (() -> Unit)?,
     onEditLook: (() -> Unit)?,
     onEdit: (() -> Unit)? = null,
+    /** Below the xp bar, in the same card: what's picked so far and its buttons, while picking. */
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val shared by vm.store.state.collectAsState()
     val now = vm.now()
@@ -179,6 +184,7 @@ fun ProfileHeader(
             Text("${rank.into} of ${rank.need} xp to ${rank.nextVersion}", style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.85f))
         }
+        extra?.invoke(this)
     }
 }
 
@@ -229,12 +235,28 @@ fun PlayerScreen(
     // A rejected chore isn't — it can be done again.
     val taken = Engine.standingToday(statusToday) + card?.choreIds.orEmpty().filter { it !in statusToday } + others.keys
 
+    // Picking (a day's card, or a bonus round): the chores to pick from. Its minutes and buttons sit
+    // in the card at the top, the chores fill the rest.
+    val pickFrom = when {
+        daring && canDare -> null
+        card == null -> pool.filter { it.id !in others }
+        bonusPicking -> pool.filter { it.id !in taken }
+        else -> null
+    }
+    val bonus = card != null && bonusPicking
+
     Column(Modifier.fillMaxSize()) {
         // Leaving the bonus picker always needs a way back.
         ProfileHeader(vm, player, character, logs, bonus = bonusPicking,
             onBack = when { bonusPicking -> ({ bonusPicking = false }); daring -> ({ daring = false }); else -> onBack },
             onName = { naming = true }, daring = daring, onDare = if (canDare) ({ daring = true }) else null, onEditLook = onEditLook,
-            onEdit = { requireAdmin { editing = true } })
+            onEdit = { requireAdmin { editing = true } },
+            extra = pickFrom?.let { from -> {
+                PickerControls(player.id, from, bonus, vm.pickDrafts) {
+                    if (bonus) { vm.logBonus(player, it); fb.submit(); bonusPicking = false }
+                    else { vm.lockIn(player, it); fb.lockIn() }
+                }
+            } })
         when {
             daring && canDare -> DarePicker(vm, player, logs, hinge) { daring = false }
             card == null -> {
@@ -242,13 +264,9 @@ fun PlayerScreen(
                     "Today's earlier chores were turned down, so let's build a new card.".takeIf { vm.rejectedToday(player.id, logs) },
                     "Someone else already has ${if (others.size == 1) "one" else "${others.size}"} of today's chores.".takeIf { others.isNotEmpty() },
                 )
-                Picker(player.id, pool.filter { it.id !in others }, bonus = false, hinge = hinge, notes = notes, drafts = vm.pickDrafts) { vm.lockIn(player, it); fb.lockIn() }
+                Picker(player.id, pickFrom.orEmpty(), bonus = false, notes = notes, drafts = vm.pickDrafts)
             }
-            bonusPicking -> {
-                Picker(player.id, pool.filter { it.id !in taken }, bonus = true, hinge = hinge, drafts = vm.pickDrafts) {
-                    vm.logBonus(player, it); fb.submit(); bonusPicking = false
-                }
-            }
+            bonusPicking -> Picker(player.id, pickFrom.orEmpty(), bonus = true, drafts = vm.pickDrafts)
             else -> {
                 CardRun(vm, player, card, logs, todays, others, hinge, bonusLeft = vm.store.pool.count { it.id !in taken },
                     onPuzzle = onPuzzle, onSnake = onSnake) { bonusPicking = true }
@@ -257,87 +275,103 @@ fun PlayerScreen(
     }
 }
 
+/** The chores to pick from, two across. What's picked is kept in [drafts], where [PickerControls],
+ *  in the card at the top, adds them up and locks them in. As on iOS (`PickerView`). */
 @Composable
 private fun Picker(
     playerId: String,
     pool: List<EnrichedChore>,
     bonus: Boolean,
-    hinge: Hinge?,
     /** Shown above the list when there's something the player should know before picking. */
     notes: List<String> = emptyList(),
     /** Half-picked cards, kept in the view model: they outlive this screen being rebuilt, as it
      *  is when a phone with a keyboard (the Titan) is turned or a foldable changes layout. */
     drafts: MutableMap<String, List<String>>,
+) {
+    val draftKey = "$playerId|$bonus"
+    val picked = drafts[draftKey].orEmpty()
+    val total = pool.filter { it.id in picked }.sumOf { it.currentMinutes }
+    val remaining = if (bonus) Int.MAX_VALUE else Engine.DAILY_MINUTES - total
+    val fb = LocalFeedback.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Gap)) {
+        Text(
+            if (bonus) "Did a bit extra today? Pick what you did. Every chore still earns its points."
+            else "Pick what you'd like to do today, then fill it up to ${Engine.DAILY_MINUTES} minutes.",
+            color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(top = 14.dp, bottom = 10.dp),
+        )
+        for (note in notes) Text(note, color = Warn, style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp))
+        TileGrid(pool, 2, gap = 8.dp) { c, m ->
+            val isPicked = c.id in picked
+            val fits = isPicked || c.currentMinutes <= remaining
+            ChoreTile(
+                name = c.name, minutes = c.currentMinutes, escalLevel = c.escalLevel, checked = isPicked, modifier = m,
+                picking = true, faded = !fits,
+                onToggle = {
+                    if (isPicked) { fb.tick(false); drafts[draftKey] = picked - c.id }
+                    else if (fits) { fb.tick(true); drafts[draftKey] = picked + c.id }
+                    else fb.error()
+                },
+            )
+        }
+    }
+}
+
+/**
+ * What's picked so far, in the card at the top of the profile: the minutes and how full the card
+ * is, "Suggest a card" (or "Fill it up"), and "Lock in my card" (or, in a bonus round, "Log these
+ * chores"). As on iOS (`PickerControls`).
+ */
+@Composable
+private fun PickerControls(
+    playerId: String,
+    pool: List<EnrichedChore>,
+    bonus: Boolean,
+    drafts: MutableMap<String, List<String>>,
     onConfirm: (List<EnrichedChore>) -> Unit,
 ) {
     val draftKey = "$playerId|$bonus"
     val picked = drafts[draftKey].orEmpty()
-    fun setPicked(ids: List<String>) { drafts[draftKey] = ids }
-    var suggested by rememberSaveable(playerId, bonus) { mutableStateOf(listOf<String>()) }
     val chosen = pool.filter { it.id in picked }
     val total = chosen.sumOf { it.currentMinutes }
-    val remaining = if (bonus) Int.MAX_VALUE else Engine.DAILY_MINUTES - total
     val ready = Engine.cardReady(chosen, pool, bonus)
     val fb = LocalFeedback.current
+    val heat = Palette.HEAT
+    val ink = heat.ink
     // Chime once when the card first becomes a full day (not on every recomposition or unfold).
     var wasReady by rememberSaveable(playerId, bonus) { mutableStateOf(false) }
     LaunchedEffect(ready) { if (ready && !wasReady && !bonus) fb.ready(); wasReady = ready }
 
-    TwoZone(
-        hinge,
-        top = {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Gap)) {
+    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (bonus) Phrase.count(total, "minute") else "$total of ${Engine.DAILY_MINUTES} minutes", color = ink,
+            fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+        if (!bonus) {
+            val fill by animateFloatAsState((total.toFloat() / Engine.DAILY_MINUTES).coerceIn(0f, 1f), tween(200), label = "minutes")
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(ink.copy(alpha = 0.25f))) {
+                Box(Modifier.fillMaxWidth(fill).height(6.dp).clip(CircleShape).background(ink))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!bonus) Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.18f))
+                .clickable { fb.fill(); drafts[draftKey] = Engine.suggestFill(picked, pool) }, contentAlignment = Alignment.Center) {
+                Text(if (chosen.isEmpty()) "Suggest a card" else "Fill it up", color = ink, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+            Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = if (ready) 1f else 0.45f))
+                .clickable(enabled = ready, role = Role.Button) { drafts.remove(draftKey); onConfirm(chosen) }.testTag("main"),
+                contentAlignment = Alignment.Center) {
                 Text(
-                    if (bonus) "Did a bit extra today? Pick what you did. Every chore still earns its points."
-                    else "Pick what you'd like to do today, then fill it up to ${Engine.DAILY_MINUTES} minutes.",
-                    color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(top = 14.dp, bottom = 10.dp),
-                )
-                for (note in notes) Text(note, color = Warn, style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp))
-                TileGrid(pool, 2, gap = 8.dp) { c, m ->
-                    val isPicked = c.id in picked
-                    val fits = isPicked || c.currentMinutes <= remaining
-                    ChoreTile(
-                        name = c.name, minutes = c.currentMinutes, escalLevel = c.escalLevel, checked = isPicked, modifier = m,
-                        picking = true, faded = !fits,
-                        onToggle = {
-                            if (isPicked) { fb.tick(false); setPicked(picked - c.id); suggested = suggested - c.id }
-                            else if (fits) { fb.tick(true); setPicked(picked + c.id); suggested = suggested - c.id }
-                            else fb.error()
-                        },
-                    )
-                }
-            }
-        },
-        bottom = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Gap).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (bonus) Phrase.count(total, "minute") else "$total of ${Engine.DAILY_MINUTES} minutes", fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
-                if (!bonus) {
-                    MinutesBar(total, Engine.DAILY_MINUTES)
-                    SoftButton(
-                        if (chosen.isEmpty()) "Suggest a ${Engine.DAILY_MINUTES}-minute card" else "Fill it up to ${Engine.DAILY_MINUTES} minutes",
-                        onClick = {
-                            fb.fill()
-                            val next = Engine.suggestFill(picked, pool)
-                            suggested = (suggested.filter { it in next } + next.filter { it !in picked }).distinct()
-                            setPicked(next)
-                        },
-                    )
-                }
-                MainButton(
-                    label = when {
+                    when {
                         ready && bonus -> "Log ${if (chosen.size == 1) "this chore" else "these ${chosen.size} chores"}"
-                        ready -> "Lock in my card"
-                        chosen.isNotEmpty() -> "Add a few more to reach ${Engine.DAILY_MINUTES} minutes"
                         bonus -> "Pick the chores you did"
-                        else -> "Pick some chores, or let me suggest some"
+                        else -> "Lock in my card"
                     },
-                    enabled = ready,
-                ) { drafts.remove(draftKey); onConfirm(chosen) }
+                    color = heat.stops[0].copy(alpha = if (ready) 1f else 0.7f), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                )
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
