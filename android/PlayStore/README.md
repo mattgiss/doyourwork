@@ -192,6 +192,12 @@ Release notes for 1.3:
 A new game after you send your card: Eat the dots, a snake game you steer with swipes. On tablets and foldables, the screen opens up: today's progress for the whole family beside the list, and the two sides split at the fold.
 ```
 
+Release notes for 1.6:
+
+```
+The games have moved into apps of their own, Clear the Grid and Eat the Prey, coming soon to the store. Once one is installed, its button shows after you send your card. Picking your card is quicker too: the minutes, Suggest and Lock in all sit in the red card.
+```
+
 Release notes for 1.5:
 
 ```
