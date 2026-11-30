@@ -173,7 +173,7 @@ SETTING UP (first launch)
 
 A DAY IN THE APP
 1. On the scoreboard, tap a player's name.
-2. Tap "Suggest a 25-minute card", then "Lock in my card".
+2. Tap "Suggest a card", then "Lock in my card", both in the card at the top.
 3. Tap each chore to check it off, then "Send it off for approval". Go back.
 
 ADMIN AREA

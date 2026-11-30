@@ -434,13 +434,13 @@ final class DOYOURWORKUITests: XCTestCase {
         open("riley", in: app)
         let main = mainButton(in: app)
         XCTAssertTrue(main.waitForExistence(timeout: wait))
-        XCTAssertEqual(main.label, "Pick some chores, or let me suggest some")
+        XCTAssertEqual(main.label, "Lock in my card")
         XCTAssertFalse(main.isEnabled)
         XCTAssertTrue(app.staticTexts["0 of 25 minutes"].exists)
         screenshot("02-picker-empty", of: app)
 
         // Suggest a full card, then lock it in.
-        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Suggest a card"])
         XCTAssertEqual(main.label, "Lock in my card")
         XCTAssertTrue(main.isEnabled)
         XCTAssertFalse(app.staticTexts["0 of 25 minutes"].exists, "the suggestion added minutes")
@@ -483,7 +483,7 @@ final class DOYOURWORKUITests: XCTestCase {
         // The other player's day is untouched.
         goBack(in: relaunched)
         open("sam", in: relaunched)
-        XCTAssertTrue(relaunched.buttons["Pick some chores, or let me suggest some"].waitForExistence(timeout: wait))
+        XCTAssertTrue(relaunched.buttons["Suggest a card"].waitForExistence(timeout: wait))
     }
 
     /// Approving is on the person's profile, on every phone, behind the admin PIN: a wrong PIN gets
@@ -872,14 +872,15 @@ final class DOYOURWORKUITests: XCTestCase {
         open("sam", in: app)
         let main = mainButton(in: app)
         XCTAssertTrue(main.waitForExistence(timeout: wait))
-        XCTAssertEqual(main.label, "Pick some chores, or let me suggest some", "a day of rejections should offer the picker, not a finished card")
+        XCTAssertEqual(main.label, "Lock in my card", "a day of rejections should offer the picker, not a finished card")
+        XCTAssertFalse(main.isEnabled)
         XCTAssertTrue(app.staticTexts["Today's earlier chores were turned down, so let's build a new card."].exists)
         // The other player's six approved chores are spoken for today.
         XCTAssertTrue(app.staticTexts["Someone else already has 6 of today's chores."].exists)
         XCTAssertFalse(app.buttons["Do a bonus round"].exists)
         screenshot("15-rejected-day-picker", of: app)
 
-        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Suggest a card"])
         XCTAssertEqual(main.label, "Lock in my card")
         main.tap()
         checkOffEverything(in: app).tap()
@@ -1034,7 +1035,7 @@ final class DOYOURWORKUITests: XCTestCase {
 
         // sam builds a card but doesn't submit it yet.
         open("sam", in: app)
-        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Suggest a card"])
         tapOnceThere(app.buttons["Lock in my card"])
         XCTAssertTrue(app.buttons["Check everything off first"].waitForExistence(timeout: wait))
         let onCard = uncheckedChores(in: app).count
@@ -1043,7 +1044,7 @@ final class DOYOURWORKUITests: XCTestCase {
         // riley is offered the same suggestion, takes it, and gets it in first.
         goBack(in: app)
         open("riley", in: app)
-        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Suggest a card"])
         tapOnceThere(app.buttons["Lock in my card"])
         checkOffEverything(in: app).tap()
         XCTAssertTrue(app.staticTexts["Sent! Now it's waiting for an admin to look at it."].waitForExistence(timeout: wait))
@@ -1064,7 +1065,7 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(taken.waitForExistence(timeout: wait))
         XCTAssertTrue(taken.label.contains(onCard == 1 ? "has one of" : "has \(onCard) of"), taken.label)
         screenshot("18-picker-with-taken", of: app)
-        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Suggest a card"])
         tapOnceThere(app.buttons["Lock in my card"])
         checkOffEverything(in: app).tap()
         XCTAssertTrue(app.staticTexts["Sent! Now it's waiting for an admin to look at it."].waitForExistence(timeout: wait))
@@ -1095,7 +1096,7 @@ final class DOYOURWORKUITests: XCTestCase {
         open("broomrider", in: app)
         let main = mainButton(in: app)
         XCTAssertTrue(main.waitForExistence(timeout: wait))
-        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Suggest a card"])
         XCTAssertEqual(main.label, "Lock in my card")
         storeScreenshot("03-pick-chores", of: app)
 
@@ -1230,7 +1231,7 @@ final class DOYOURWORKUITests: XCTestCase {
         // A profile still opens, and its day works.
         open("riley", in: app)
         XCTAssertTrue(mainButton(in: app).waitForExistence(timeout: wait))
-        XCTAssertEqual(mainButton(in: app).label, "Pick some chores, or let me suggest some")
+        XCTAssertEqual(mainButton(in: app).label, "Lock in my card")
     }
 
     // MARK: Phones
@@ -1299,14 +1300,14 @@ final class DOYOURWORKUITests: XCTestCase {
 
         // sam locks in a card: the feed says what sam is doing.
         open("sam", in: app)
-        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Suggest a card"])
         tapOnceThere(app.buttons["Lock in my card"])
         XCTAssertTrue(app.buttons["Check everything off first"].waitForExistence(timeout: wait))
         closeProfile(in: app)
 
         // riley sends a card: the feed says what riley did.
         open("riley", in: app)
-        tapOnceThere(app.buttons["Suggest a 25-minute card"])
+        tapOnceThere(app.buttons["Suggest a card"])
         tapOnceThere(app.buttons["Lock in my card"])
         tapWhenReady(checkOffEverything(in: app), "Send it off for approval")
         closeProfile(in: app)
