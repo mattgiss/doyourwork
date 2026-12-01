@@ -3,7 +3,7 @@ name: iOS
 # Checks the native iOS app (ios/):
 #   fixtures — the shared test data still matches the web app's engine
 #   core     — the Swift port of the game rules passes its tests
-#   app      — the SwiftUI app builds and its UI tests pass in an iOS simulator
+#   app      — the SwiftUI app builds and its UI tests pass, on each simulator side by side
 #   release  — the app archives in Release with the newest Xcode, as TestFlight needs, and syncs
 #              only with the encrypted relay
 #   store-screenshots — takes the App Store listing's screenshots at the sizes Apple asks for
@@ -86,15 +86,16 @@ jobs:
         working-directory: ios/DoYourWorkCore
         run: swift test
 
-  app:
-    name: Build and UI-test app (iOS Simulator)
+  # The UI tests run once per simulator, and the simulators run side by side (each run takes
+  # about 50 minutes; one after another they took nearly three hours). This job picks them.
+  app-simulators:
+    name: Pick simulators (iOS)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
+    outputs:
+      devices: ${{ steps.sims.outputs.devices }}
     steps:
-      - uses: actions/checkout@v4
-      # Builds the committed DOYOURWORK.xcodeproj — the one people open — so a
-      # file added without re-running `xcodegen` shows up here as a failure.
       - name: Pick simulators
         id: sims
         run: |
@@ -118,53 +119,82 @@ jobs:
           IPAD=$(echo "$IPADS" | grep -E '^iPad (Pro 11|Air 11|\(A16\))' | head -1)
           [ -n "$IPAD" ] || IPAD=$(echo "$IPADS" | head -1)
           [ -n "$IPAD" ] && PICKED="$PICKED$IPAD"$'\n'
-          printf '%s' "$PICKED" > "$RUNNER_TEMP/simulators.txt"
-          echo "Testing on:"; sed 's/^/  /' "$RUNNER_TEMP/simulators.txt"
+          echo "Testing on:"; printf '%s' "$PICKED" | sed 's/^/  /'
+          echo "devices=$(printf '%s' "$PICKED" | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  app-ui-tests:
+    name: UI tests on ${{ matrix.device }}
+    needs: app-simulators
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(needs.app-simulators.outputs.devices) }}
+    steps:
+      - uses: actions/checkout@v4
+      # Builds the committed DOYOURWORK.xcodeproj — the one people open — so a
+      # file added without re-running `xcodegen` shows up here as a failure.
+      - name: Name the artifacts
+        id: slug
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: echo "slug=$(echo "$DEVICE" | tr -c 'A-Za-z0-9\n' '-' | tr -s '-' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
       - name: Build and run UI tests
         working-directory: ios
+        env:
+          DEVICE: ${{ matrix.device }}
+          SLUG: ${{ steps.slug.outputs.slug }}
         run: |
           set -o pipefail
+          # A simulator that's still starting up can refuse the test runner ("failed to
+          # initialize for UI testing"), which says nothing about the app. Try once more.
+          for attempt in 1 2; do
+            rm -rf "results/$SLUG.xcresult"
+            xcodebuild test \
+              -project DOYOURWORK.xcodeproj \
+              -scheme DOYOURWORK \
+              -destination "platform=iOS Simulator,name=$DEVICE,OS=latest" \
+              -skip-testing:DOYOURWORKUITests/DOYOURWORKUITests/testAppStoreScreenshots \
+              -resultBundlePath "results/$SLUG.xcresult" \
+              < /dev/null 2>&1 | tee "build-$SLUG.log" \
+              | grep -E "error:|Test Case|Test Suite|XCTAssert|failed|\*\* " || true
+            grep -q "failed to initialize for UI testing" "build-$SLUG.log" || break
+            echo "The simulator wasn't ready for the test runner (attempt $attempt)."
+          done
           status=0
-          while IFS= read -r device; do
-            [ -n "$device" ] || continue
-            slug=$(echo "$device" | tr -c 'A-Za-z0-9\n' '-' | tr -s '-' | sed 's/-$//')
-            echo "::group::UI tests on $device"
-            # A simulator that's still starting up can refuse the test runner ("failed to
-            # initialize for UI testing"), which says nothing about the app. Try once more.
-            for attempt in 1 2; do
-              rm -rf "results/$slug.xcresult"
-              xcodebuild test \
-                -project DOYOURWORK.xcodeproj \
-                -scheme DOYOURWORK \
-                -destination "platform=iOS Simulator,name=$device,OS=latest" \
-                -skip-testing:DOYOURWORKUITests/DOYOURWORKUITests/testAppStoreScreenshots \
-                -resultBundlePath "results/$slug.xcresult" \
-                < /dev/null 2>&1 | tee "build-$slug.log" \
-                | grep -E "error:|Test Case|Test Suite|XCTAssert|failed|\*\* " || true
-              grep -q "failed to initialize for UI testing" "build-$slug.log" || break
-              echo "The simulator wasn't ready for the test runner (attempt $attempt)."
-            done
-            echo "::endgroup::"
-            if ! grep -q "TEST SUCCEEDED" "build-$slug.log"; then
-              echo "::error::UI tests failed on $device"
-              status=1
-            fi
-            xcrun xcresulttool export attachments --path "results/$slug.xcresult" --output-path "screenshots/$slug" || true
-          done < "$RUNNER_TEMP/simulators.txt"
+          if ! grep -q "TEST SUCCEEDED" "build-$SLUG.log"; then
+            echo "::error::UI tests failed on $DEVICE"
+            status=1
+          fi
+          xcrun xcresulttool export attachments --path "results/$SLUG.xcresult" --output-path "screenshots/$SLUG" || true
           exit $status
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ steps.slug.outputs.slug }}
           path: ios/screenshots
           if-no-files-found: warn
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-logs
+          name: xcodebuild-logs-${{ steps.slug.outputs.slug }}
           path: ios/build-*.log
+
+  # main requires a check with this name, so it stays: it passes when every simulator above did.
+  app:
+    name: Build and UI-test app (iOS Simulator)
+    needs: [changes, app-simulators, app-ui-tests]
+    if: always() && needs.changes.outputs.ios == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PICK: ${{ needs.app-simulators.result }}
+          TESTS: ${{ needs.app-ui-tests.result }}
+        run: |
+          echo "Picking simulators: $PICK. UI tests: $TESTS."
+          [ "$PICK" = success ] && [ "$TESTS" = success ] || { echo "::error::The UI tests didn't pass on every simulator"; exit 1; }
 
   # The pictures for the App Store listing. One UI test (testAppStoreScreenshots) walks through
   # the app with a made-up family
