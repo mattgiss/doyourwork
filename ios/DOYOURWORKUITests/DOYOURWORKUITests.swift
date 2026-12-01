@@ -1308,7 +1308,9 @@ final class DOYOURWORKUITests: XCTestCase {
         tapOnceThere(app.buttons["Done"])
         XCTAssertTrue(label(startingWith: "This phone · joined", in: app).waitForExistence(timeout: wait))
         go(to: "family", in: app)
-        let riley = app.buttons.matching(NSPredicate(format: "label == 'riley' AND NOT (identifier BEGINSWITH 'tile-')")).firstMatch
+        // Not the family tile, and not settings' "Whose profile?" tile (choose-), which can still
+        // be in the tree off screen: picking that one sends reveal dragging after it.
+        let riley = app.buttons.matching(NSPredicate(format: "label == 'riley' AND NOT (identifier BEGINSWITH 'tile-') AND NOT (identifier BEGINSWITH 'choose-')")).firstMatch
         reveal(riley, in: app)
         riley.tap()
         XCTAssertTrue(label(startingWith: "This is riley's phone", in: app).waitForExistence(timeout: wait))
