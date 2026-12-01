@@ -6,13 +6,19 @@ import android.content.Intent
 import android.net.Uri
 
 /**
- * The two games DOYOURWORK used to have built in, now apps of their own. Opening one launches it
- * if it's installed, and otherwise shows its Play Store page (the Play app, or the website when
- * there's no Play app). Nothing is passed to the game: it stands alone. As on iOS (`GameApp`).
+ * The two games DOYOURWORK used to have built in, now apps of their own. A game's button only shows
+ * once that game is installed (`isInstalled`); opening it launches the game. If it has gone since,
+ * its Play Store page opens instead (the Play app, or the website when there's no Play app).
+ * Nothing is passed to the game: it stands alone. As on iOS (`GameApp`).
+ *
+ * Seeing whether another app is installed needs its package in the manifest's `<queries>`.
  */
 enum class GameApp(val packageName: String) {
     CLEAR_THE_GRID("com.doyourwork.cleargrid"),
     EAT_THE_PREY("com.doyourwork.eattheprey");
+
+    fun isInstalled(context: Context): Boolean =
+        context.packageManager.getLaunchIntentForPackage(packageName) != null
 
     fun open(context: Context) {
         val launch = context.packageManager.getLaunchIntentForPackage(packageName)

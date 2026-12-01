@@ -897,6 +897,21 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Everything's approved. Nice work!"].waitForExistence(timeout: wait))
     }
 
+    /// The games are apps of their own: a sent card only offers one that's installed. Neither is
+    /// on the test simulator, so no game button (and no "Time for a game?") shows.
+    func testAFinishedDayOnlyOffersInstalledGames() {
+        let app = launch(["-resetData", "-demoFamily"])
+        open("riley", in: app)
+        tapOnceThere(app.buttons["Suggest a card"])
+        mainButton(in: app).tap()
+        checkOffEverything(in: app).tap()
+        let sent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'waiting for an admin'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: wait))
+        XCTAssertFalse(app.buttons["play-clear-the-grid"].exists, "Clear the Grid isn't installed")
+        XCTAssertFalse(app.buttons["play-eat-the-prey"].exists, "Eat the Prey isn't installed")
+        XCTAssertFalse(app.staticTexts["Done for today. Time for a game?"].exists)
+    }
+
     /// A display name is a nickname on top of the username: it shows everywhere the player does,
     /// survives a relaunch, and can be dropped again, leaving the username as it was.
     func testADisplayNameSitsOnTopOfTheUsername() {

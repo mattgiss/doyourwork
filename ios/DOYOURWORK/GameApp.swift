@@ -1,9 +1,10 @@
 import UIKit
 
-/// The two games DOYOURWORK used to have built in, now apps of their own. Opening one launches it
-/// through its URL scheme if it's installed, and otherwise shows it in the App Store. Nothing is
-/// passed to the game: it stands alone. As on Android (`GameApp`).
-enum GameApp {
+/// The two games DOYOURWORK used to have built in, now apps of their own. A game's button only shows
+/// once that game is installed (`isInstalled`); opening it launches the game through its URL scheme.
+/// If it has gone since, the App Store opens instead. Nothing is passed to the game: it stands
+/// alone. As on Android (`GameApp`).
+enum GameApp: CaseIterable {
     case clearTheGrid, eatThePrey
 
     /// Each game app registers this scheme (see its Info.plist in the doyourwork-games repo).
@@ -30,8 +31,9 @@ enum GameApp {
         return URL(string: "https://apps.apple.com/search?term=\(term)")!
     }
 
-    /// `open` reports false when no installed app handles the scheme, so no
-    /// LSApplicationQueriesSchemes entry is needed.
+    /// `canOpenURL` only answers for schemes listed in LSApplicationQueriesSchemes (project.yml).
+    @MainActor var isInstalled: Bool { UIApplication.shared.canOpenURL(URL(string: "\(scheme)://")!) }
+
     @MainActor func open() {
         UIApplication.shared.open(URL(string: "\(scheme)://")!) { opened in
             if !opened { UIApplication.shared.open(storeURL) }
