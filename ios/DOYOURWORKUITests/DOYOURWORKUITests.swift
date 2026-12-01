@@ -279,7 +279,7 @@ final class DOYOURWORKUITests: XCTestCase {
     /// on the settings page's profile card. Only the one on the page that's showing is on screen.
     private func nameButton(_ name: String, in app: XCUIApplication) -> XCUIElement? {
         app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH 'tile-') AND NOT (identifier BEGINSWITH 'choose-')", name))
-            .allElementsBoundByIndex.first { $0.isHittable }
+            .allElementsBoundByIndex.first { isOnScreen($0) }
     }
 
     /// One thing done on the feed: "Riley loaded the dishwasher today.", the time, and its verdict.
