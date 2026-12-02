@@ -146,6 +146,24 @@ jobs:
           SLUG: ${{ steps.slug.outputs.slug }}
         run: |
           set -o pipefail
+          # The simulators were picked on another runner, which can have a different set. If this
+          # one lacks the picked simulator, test on the nearest one it has.
+          AVAILABLE=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | .name] | unique | .[]')
+          if ! echo "$AVAILABLE" | grep -qxF "$DEVICE"; then
+            case "$DEVICE" in
+              iPad*)
+                ALT=$(echo "$AVAILABLE" | grep -E '^iPad (Pro 11|Air 11|\(A16\))' | head -1)
+                [ -n "$ALT" ] || ALT=$(echo "$AVAILABLE" | grep '^iPad' | head -1) ;;
+              *)
+                ALT=""
+                for want in "iPhone 17 Pro" "iPhone 16e" "iPhone 16 Pro" "iPhone 16" "iPhone 15"; do
+                  if echo "$AVAILABLE" | grep -qxF "$want"; then ALT="$want"; break; fi
+                done ;;
+            esac
+            [ -n "$ALT" ] || { echo "::error::Neither $DEVICE nor a stand-in is on this runner"; exit 1; }
+            echo "::warning::$DEVICE isn't on this runner; testing on $ALT instead"
+            DEVICE="$ALT"
+          fi
           # A simulator that's still starting up can refuse the test runner ("failed to
           # initialize for UI testing"), which says nothing about the app. Try once more.
           for attempt in 1 2; do
