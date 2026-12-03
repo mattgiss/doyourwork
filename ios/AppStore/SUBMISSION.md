@@ -101,7 +101,7 @@ YOURS TO KEEP
 • Save a backup of the whole scoreboard to a file you control, and restore it on a new device.
 
 ONE DEVICE, OR EVERYONE'S
-Share one iPhone or iPad, like the scoreboard at a bowling alley, or give everyone their own. In Admin, tap "Add a phone" and scan the code it shows with the other device: points, approvals and the chore list stay in step. With everyone on their own phone, you can dare each other to do a chore. On iPad, the scoreboard and the day's card sit side by side.
+Share one iPhone or iPad, like the scoreboard at a bowling alley, or give everyone their own. In Settings, under Phones, tap "Add a phone" and scan the code it shows with the other device: points, approvals and the chore list stay in step. With everyone on their own phone, you can dare each other to do a chore. On iPad, the scoreboard and the day's card sit side by side.
 ```
 
 Every line describes something the app does today. Android is deliberately left out: Apple
@@ -163,7 +163,10 @@ No encryption question should appear; the app already answers it ("no").
   they choose their own when they set the app up.
 
 ```
-DOYOURWORK is a household chore scoreboard. There is no account or sign-in. On one device it never goes online. A family can add more devices: in Admin → Device, "Add a phone" shows a QR code that another device scans ("Join with a code", or "Join a family" on a new device's first screen). From then on the devices sync through our server, end-to-end encrypted with a key that only travels inside that QR code; the server stores sealed records it can't read. The camera is used only to scan that code.
+DOYOURWORK is a household chore scoreboard. There is no account or sign-in. On one device it never goes online. A family can add more devices: in Settings → Phones, "Add a phone" shows a QR code that another device scans ("Join with a code", or "Join a family" on a new device's first screen). From then on the devices sync through our server, end-to-end encrypted with a key that only travels inside that QR code; the server stores sealed records it can't read. The camera is used only to scan that code.
+
+NEW IN 1.6
+The two games that used to be built in are now separate apps (Clear the Grid Puzzle and Eat the Prey, both on the App Store). After a card is sent, DOYOURWORK shows a button for each game only if that game is installed; it checks with canOpenURL, using the schemes listed in LSApplicationQueriesSchemes. With neither installed, nothing about games is shown.
 
 SETTING UP (first launch)
 1. Tap "Set up this device".
@@ -172,18 +175,21 @@ SETTING UP (first launch)
 4. Tap "Use the starter list". (Or tap "Write or say your own", type "dishes, take out the trash, feed the dog 5 minutes", then "Sort into chores" and add them.)
 
 A DAY IN THE APP
-1. On the scoreboard, tap a player's name.
-2. Tap "Suggest a card", then "Lock in my card", both in the card at the top.
-3. Tap each chore to check it off, then "Send it off for approval". Go back.
+The bar at the bottom has three pages: Family, Feed and Settings.
+1. On Family, tap a player's tile to open their day.
+2. In the red card at the top, tap "Suggest a card", then "Lock in my card".
+3. Tap each chore to check it off, then "Send it off for approval".
 
-ADMIN AREA
-1. Tap "Admin" at the top and enter the code you chose in step 2.
-2. "Approve": say yes or no to the waiting chores. "Players": add people or make someone an admin. "Chores": add, edit or remove chores. "Device": save or restore a backup, the privacy policy, add a phone, and erase everything.
+APPROVING (admin)
+On the player's day (or in the Feed), each waiting chore has Yes and No. The first tap asks for the admin code you chose in step 2; after that it stays unlocked for a few minutes. "Approve all" approves a whole day at once.
+
+SETTINGS
+Unlock admin with the same code to add, edit or remove chores, save or restore a backup, add a phone (Phones), and erase everything. "Add a person" is the last tile on the Family page.
 
 TWO DEVICES (optional)
-On the first device: Admin → Device → "Add a phone". On a second device with the app freshly installed: "Join a family", then scan the code. The second device loads the same players and chores; a chore approved on one shows on the other within about 10 seconds. "Delete this family from the server" (Admin → Device, on a linked device) deletes everything sent, for every device.
+On the first device: Settings → Phones → "Add a phone". On a second device with the app freshly installed: "Join a family", then scan the code. The second device loads the same players and chores; a chore approved on one shows on the other within about 10 seconds. "Delete this family from the server" (Settings → Phones, on a linked device) deletes everything sent, for every device.
 
-There are no ads, analytics, tracking or purchases. Face ID / Touch ID is optional, off by default, and used only to open the admin area. Dictation is the system keyboard's own; the app does not use the microphone. A backup is a file the user saves through the system's save panel to a place they choose.
+There are no ads, analytics, tracking or purchases. Face ID / Touch ID is optional, off by default, and used only to unlock admin. Dictation is the system keyboard's own; the app does not use the microphone. A backup is a file the user saves through the system's save panel to a place they choose.
 ```
 
 - **Attachment:** none.
