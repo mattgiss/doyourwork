@@ -19,6 +19,7 @@ import androidx.compose.ui.res.painterResource
 import com.doyourwork.app.R
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.animateFloatAsState
@@ -408,6 +409,54 @@ private fun CardRun(
     // Tiles with buttons need more room; the rest of their grid matches so the rows line up.
     fun heightFor(ids: List<String>) = if (ids.any { it in waitingLogs }) 116.dp else 92.dp
 
+    // What sits under the chores: sending the card, or once it's sent, where it stands, the games and
+    // the bonus round.
+    val footer: @Composable (inList: Boolean) -> Unit = { inList ->
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (inList) 0.dp else Gap).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!card.submitted) {
+                if (lost.isNotEmpty()) Text("Someone else got to the ones marked taken first, so they won't be sent.",
+                    style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 8.dp))
+                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    Text("Change my picks", color = Ink, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { fb.tap(); vm.clearCard(player) }.padding(vertical = 14.dp, horizontal = 4.dp))
+                }
+                MainButton(
+                    when {
+                        allChecked -> "Send it off for approval"
+                        keep.isEmpty() -> "Everything's been taken today. Change your picks"
+                        else -> "Check everything off first"
+                    },
+                    enabled = allChecked,
+                ) { vm.submit(player, card); fb.submit() }
+            } else {
+                // Say what's actually left: every chore logged today is pending, approved or rejected.
+                val verdicts = (card.choreIds + extras.map { it.choreId }).map { statusByChore[it] ?: Status.PENDING }
+                val waiting = verdicts.count { it == Status.PENDING }
+                val rejected = verdicts.count { it == Status.REJECTED }
+                val (line, lineColor) = when {
+                    waiting == verdicts.size -> "Sent! Now it's waiting for an admin to look at it." to Done
+                    waiting > 0 -> "$waiting of ${verdicts.size} are still waiting for an admin." to Done
+                    rejected == 0 -> "Everything's approved. Nice work!" to Good
+                    rejected == verdicts.size -> "None of today's chores were approved." to Bad
+                    else -> "${verdicts.size - rejected} approved and $rejected turned down." to Done
+                }
+                Text(line, color = lineColor, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
+                if (rejected > 0) Text("You can redo the turned-down ones in a bonus round.",
+                    style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp))
+                GameButtons()
+                if (bonusLeft > 0) SoftButton("Do a bonus round") { fb.tap(); onBonus() }
+            }
+        }
+    }
+    // The footer is measured only where it's fixed: measured in the list too, a slightly different
+    // height there could flip it back and forth for ever.
+    var totalHeight by remember { mutableIntStateOf(0) }
+    var footerHeight by remember { mutableIntStateOf(0) }
+    val minChoreRoom = with(LocalDensity.current) { 280.dp.roundToPx() }
+    val footerInline = hinge == null && totalHeight > 0 && totalHeight - footerHeight < minChoreRoom
+
+    Box(Modifier.fillMaxSize().onSizeChanged { totalHeight = it.height }) {
     TwoZone(
         hinge,
         top = {
@@ -443,47 +492,15 @@ private fun CardRun(
                         ChoreTile(l.choreName, Engine.choreMinutes(l, vm.store.poolById), 0, checked = true, modifier = m, status = Status.REJECTED)
                     }
                 }
+                // On a short screen (a folded or open iPhone-Duo-like foldable, or a small phone turned
+                // sideways) the chores would get a strip of their own, so what sits under them scrolls
+                // with them instead. Not in tabletop posture, where the hinge already splits them.
+                if (footerInline) Box(Modifier.padding(top = 8.dp)) { footer(true) }
             }
         },
-        bottom = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Gap).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!card.submitted) {
-                    if (lost.isNotEmpty()) Text("Someone else got to the ones marked taken first, so they won't be sent.",
-                        style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 8.dp))
-                    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.weight(1f))
-                        Text("Change my picks", color = Ink, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { fb.tap(); vm.clearCard(player) }.padding(vertical = 14.dp, horizontal = 4.dp))
-                    }
-                    MainButton(
-                        when {
-                            allChecked -> "Send it off for approval"
-                            keep.isEmpty() -> "Everything's been taken today. Change your picks"
-                            else -> "Check everything off first"
-                        },
-                        enabled = allChecked,
-                    ) { vm.submit(player, card); fb.submit() }
-                } else {
-                    // Say what's actually left: every chore logged today is pending, approved or rejected.
-                    val verdicts = (card.choreIds + extras.map { it.choreId }).map { statusByChore[it] ?: Status.PENDING }
-                    val waiting = verdicts.count { it == Status.PENDING }
-                    val rejected = verdicts.count { it == Status.REJECTED }
-                    val (line, lineColor) = when {
-                        waiting == verdicts.size -> "Sent! Now it's waiting for an admin to look at it." to Done
-                        waiting > 0 -> "$waiting of ${verdicts.size} are still waiting for an admin." to Done
-                        rejected == 0 -> "Everything's approved. Nice work!" to Good
-                        rejected == verdicts.size -> "None of today's chores were approved." to Bad
-                        else -> "${verdicts.size - rejected} approved and $rejected turned down." to Done
-                    }
-                    Text(line, color = lineColor, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
-                    if (rejected > 0) Text("You can redo the turned-down ones in a bonus round.",
-                        style = MaterialTheme.typography.bodyMedium, color = Done, modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp))
-                    GameButtons()
-                    if (bonusLeft > 0) SoftButton("Do a bonus round") { fb.tap(); onBonus() }
-                }
-            }
-        },
+        bottom = { if (!footerInline) Box(Modifier.onSizeChanged { footerHeight = it.height }) { footer(false) } },
     )
+    }
 }
 
 /**

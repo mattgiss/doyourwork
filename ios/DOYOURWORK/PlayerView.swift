@@ -263,6 +263,14 @@ private struct CardRunView: View {
     let others: [String: String]
     let bonusLeft: Int
     let onBonus: () -> Void
+    @State private var totalHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
+
+    /// Whether the chores would be left less than about two rows of room beside a fixed footer. The
+    /// footer is measured only where it's fixed: measured in the list too, a slightly different
+    /// height there could flip it back and forth for ever.
+    private var footerInline: Bool { totalHeight > 0 && totalHeight - footerHeight < Self.minChoreRoom }
+    static let minChoreRoom: CGFloat = 280
 
     var body: some View {
         let rank = store.rank(player.id)
@@ -286,6 +294,7 @@ private struct CardRunView: View {
         // card grows a little so every tile in it stays the same height.
         let waiting = card.submitted ? Self.waitingByChore(todays, statusByChore) : [:]
         let tileHeight: CGFloat = waiting.isEmpty ? 70 : 104
+        let foot = footer(lost: lost, keep: keep, allChecked: allChecked, extras: extras, statusByChore: statusByChore)
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -326,47 +335,58 @@ private struct CardRunView: View {
                         }
                         .padding(.horizontal, 16)
                     }
+                    // On a short screen (an iPhone Duo folded or open) the chores would get a strip of
+                    // their own, so what sits under them scrolls with them instead.
+                    if footerInline { foot.padding(.top, 8) }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(alignment: .leading, spacing: 0) {
-                if !card.submitted {
-                    if !lost.isEmpty {
-                        Text("Someone else got to the ones marked taken first, so they won't be sent.").font(.app(.footnote)).foregroundStyle(Color.done).padding(.horizontal, 20).padding(.bottom, 8)
-                    }
-                    TermButton(label: allChecked ? "Send it off for approval" : keep.isEmpty ? "Everything's been taken today. Change your picks" : "Check everything off first",
-                               enabled: allChecked) {
-                        store.submit(player, card); fb.submit()
-                    }
-                    HStack {
-                        Spacer()
-                        Button("Change my picks") { fb.tap(); store.clearCard(player) }.font(.app(.footnote)).fontWeight(.bold).foregroundStyle(Color.appText).frame(minHeight: 44)
-                    }
-                    .padding(.horizontal, 20)
-                } else {
-                    // Say what's actually left: every chore logged today is pending, approved or rejected.
-                    let verdicts = (card.choreIds + extras.map(\.choreId)).map { statusByChore[$0] ?? Status.pending }
-                    let waiting = verdicts.filter { $0 == Status.pending }.count
-                    let rejected = verdicts.filter { $0 == Status.rejected }.count
-                    Group {
-                        if waiting == verdicts.count { Text("Sent! Now it's waiting for an admin to look at it.").foregroundStyle(Color.done) }
-                        else if waiting > 0 { Text("\(waiting) of \(verdicts.count) are still waiting for an admin.").foregroundStyle(Color.done) }
-                        else if rejected == 0 { Text("Everything's approved. Nice work!").foregroundStyle(Theme.good) }
-                        else if rejected == verdicts.count { Text("None of today's chores were approved.").foregroundStyle(Theme.bad) }
-                        else { Text("\(verdicts.count - rejected) approved and \(rejected) turned down.").foregroundStyle(Color.done) }
-                        if rejected > 0 {
-                            Text("You can redo the turned-down ones in a bonus round.").font(.app(.footnote)).foregroundStyle(Color.done)
-                        }
-                    }
-                    .font(.app(.callout)).fontWeight(.semibold).padding(.horizontal, 20).padding(.vertical, 10)
-                    GameButtons()
-                    if bonusLeft > 0 { OutlineButton(label: "Do a bonus round") { fb.tap(); onBonus() } }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if !footerInline { foot.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 } }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { totalHeight = $0 }
         // Celebrate the first time this screen shows a new version (approval may have happened elsewhere).
         .task(id: rank.level) { if store.isNewLevel(player.id, rank.level) { fb.levelUp() } }
+    }
+
+    /// What sits under the chores: sending the card, or once it's sent, where it stands, the games and
+    /// the bonus round.
+    @ViewBuilder private func footer(lost: [String], keep: [Int], allChecked: Bool, extras: [ChoreLog],
+                                     statusByChore: [String: String]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !card.submitted {
+                if !lost.isEmpty {
+                    Text("Someone else got to the ones marked taken first, so they won't be sent.").font(.app(.footnote)).foregroundStyle(Color.done).padding(.horizontal, 20).padding(.bottom, 8)
+                }
+                TermButton(label: allChecked ? "Send it off for approval" : keep.isEmpty ? "Everything's been taken today. Change your picks" : "Check everything off first",
+                           enabled: allChecked) {
+                    store.submit(player, card); fb.submit()
+                }
+                HStack {
+                    Spacer()
+                    Button("Change my picks") { fb.tap(); store.clearCard(player) }.font(.app(.footnote)).fontWeight(.bold).foregroundStyle(Color.appText).frame(minHeight: 44)
+                }
+                .padding(.horizontal, 20)
+            } else {
+                // Say what's actually left: every chore logged today is pending, approved or rejected.
+                let verdicts = (card.choreIds + extras.map(\.choreId)).map { statusByChore[$0] ?? Status.pending }
+                let waiting = verdicts.filter { $0 == Status.pending }.count
+                let rejected = verdicts.filter { $0 == Status.rejected }.count
+                Group {
+                    if waiting == verdicts.count { Text("Sent! Now it's waiting for an admin to look at it.").foregroundStyle(Color.done) }
+                    else if waiting > 0 { Text("\(waiting) of \(verdicts.count) are still waiting for an admin.").foregroundStyle(Color.done) }
+                    else if rejected == 0 { Text("Everything's approved. Nice work!").foregroundStyle(Theme.good) }
+                    else if rejected == verdicts.count { Text("None of today's chores were approved.").foregroundStyle(Theme.bad) }
+                    else { Text("\(verdicts.count - rejected) approved and \(rejected) turned down.").foregroundStyle(Color.done) }
+                    if rejected > 0 {
+                        Text("You can redo the turned-down ones in a bonus round.").font(.app(.footnote)).foregroundStyle(Color.done)
+                    }
+                }
+                .font(.app(.callout)).fontWeight(.semibold).padding(.horizontal, 20).padding(.vertical, 10)
+                GameButtons()
+                if bonusLeft > 0 { OutlineButton(label: "Do a bonus round") { fb.tap(); onBonus() } }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Yes and No in the corner of a waiting tile, in the lit tile's own colours.
