@@ -67,6 +67,10 @@ fun listPaneWidth(window: Dp): Dp = (window * 0.36f).coerceIn(MinPane, MaxListPa
 /** The pages a layout swipes between: all three on a phone, or the two beside the family pane. */
 fun pagesFor(twoPane: Boolean): List<String> = if (twoPane) listOf("feed", "settings") else listOf("family", "feed", "settings")
 
+/** A foldable phone (it has a hinge sensor), folded or open: the tabs go in [SideRail]. */
+fun isFoldable(context: android.content.Context): Boolean =
+    context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+
 /** Dares need each phone to be someone's: only a linked phone that knows whose it is has them. */
 fun canDare(linked: Boolean, me: String?, players: List<Player>): Boolean = linked && players.any { it.id == me }
 
@@ -119,6 +123,9 @@ fun AppRoot(vm: AppViewModel) {
     val profile = players.firstOrNull { it.id == profileId }
 
     val scope = rememberCoroutineScope()
+    // A foldable, folded or open: the heading and the tab bar give way to a rail down the side.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val rail = remember { isFoldable(context) }
 
     // Transparent over the backdrop (the wash shows through in glass), still setting the text colour for everything inside.
     Surface(Modifier.fillMaxSize().appBackdrop(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
@@ -151,9 +158,15 @@ fun AppRoot(vm: AppViewModel) {
             val familyPage = @Composable { m: Modifier ->
                 FamilyPage(vm, players, logs, me, profile?.id.takeIf { twoPane }, onPick = openProfile, modifier = m)
             }
+            val tabs = names.map { TAB_PAGES.getValue(it) }
+            // The rail's tabs: picking one closes any open profile and goes to that page.
+            val sideRail = @Composable {
+                SideRail(tabs, pager.currentPage, onPick = { profileId = null; scope.launch { pager.animateScrollToPage(it) } },
+                    modifier = Modifier.fillMaxHeight())
+            }
             val pages = @Composable { m: Modifier ->
                 Box(m) {
-                    CompositionLocalProvider(LocalPageBottom provides TabBarRoom) {
+                    CompositionLocalProvider(LocalPageBottom provides if (rail) 0.dp else TabBarRoom) {
                         HorizontalPager(pager, Modifier.fillMaxSize(), key = { names[it] }) { i ->
                             when (names[i]) {
                                 "family" -> familyPage(Modifier)
@@ -163,7 +176,7 @@ fun AppRoot(vm: AppViewModel) {
                             }
                         }
                     }
-                    TabBar(names.map { TAB_PAGES.getValue(it) }, pager.currentPage, onPick = { scope.launch { pager.animateScrollToPage(it) } },
+                    if (!rail) TabBar(tabs, pager.currentPage, onPick = { scope.launch { pager.animateScrollToPage(it) } },
                         modifier = Modifier.align(Alignment.BottomCenter))
                 }
             }
@@ -182,7 +195,7 @@ fun AppRoot(vm: AppViewModel) {
                 // The heading runs across the top of both panes, so the family and what's beside it
                 // start at the same height.
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                Heading()
+                if (!rail) Heading()
                 Row(Modifier.weight(1f)) {
                     familyPage(Modifier.width(listPaneWidth(windowWidth)).fillMaxHeight())
                     VerticalDivider()
@@ -194,15 +207,22 @@ fun AppRoot(vm: AppViewModel) {
                             else -> pages(Modifier.fillMaxSize().padding(horizontal = inset))
                         }
                     }
+                    if (rail) sideRail()
                 }
                 }
             } else if (profile != null) {
-                // Pushed over the pages, and the tab bar goes with them.
-                Box(Modifier.fillMaxSize().statusBarsPadding()) { profileView(profile) }
+                // Pushed over the pages, and the tab bar goes with them; the rail stays.
+                Row(Modifier.fillMaxSize().statusBarsPadding()) {
+                    Box(Modifier.weight(1f)) { profileView(profile) }
+                    if (rail) sideRail()
+                }
             } else {
-                Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                    Heading()
-                    pages(Modifier.weight(1f))
+                Row(Modifier.fillMaxSize().statusBarsPadding()) {
+                    Column(Modifier.weight(1f)) {
+                        if (!rail) Heading()
+                        pages(Modifier.weight(1f))
+                    }
+                    if (rail) sideRail()
                 }
             }
         }

@@ -9,6 +9,8 @@ import DoYourWorkCore
 /// - Wide (an iPad, an unfolded iPhone Duo, laid out as a small tablet): the heading across the top,
 ///   then the family on the left as a pane; the right pane swipes between feed and settings, or
 ///   shows the profile of whoever was tapped.
+/// - A foldable (the iPhone Duo), folded or open: either of those, but the heading and the tab bar
+///   give way to `SideRail` down the trailing edge, so the pages get the full height.
 struct RootView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var fb: Feedback
@@ -25,9 +27,14 @@ struct RootView: View {
     @SceneStorage("person") private var personId = ""
     /// "Switch person" was tapped in settings: ask whose profile, even on a phone that's someone's.
     @SceneStorage("choosing") private var choosing = false
-    /// A foldable (the iPhone Duo) open on its inner screen, flat or half open: its fold runs top
-    /// to bottom down the middle of the screen, so the two panes split there rather than across it.
+    /// On a foldable (the iPhone Duo), folded or open: the tabs move into `SideRail` down the side.
+    @State private var foldable = AppStore.launchArguments.contains("-sideRail")
 
+    /// The rail's tabs: picking one closes any open profile and goes to that page.
+    private func railSelection(_ pages: [Page]) -> Binding<Page> {
+        Binding(get: { pages.contains(page) ? page : pages[0] },
+                set: { profileId = ""; page = $0 })
+    }
 
     /// The person settings shows, if there is one.
     private var person: Player? {
@@ -47,6 +54,7 @@ struct RootView: View {
 
     var body: some View {
         layout
+            .background(HingeReader { has in if has { foldable = true } })
             .onAppear {
                 if AppStore.uiTesting && AppStore.launchArguments.contains("-resetData") && !Self.testResetDone {
                     Self.testResetDone = true; reset()
@@ -110,13 +118,22 @@ struct RootView: View {
     // MARK: One screen
 
     private var onePane: some View {
+        HStack(spacing: 0) {
+            stack
+            // Beside the stack, so it stays put while a profile is open over the pages.
+            if foldable { SideRail(pages: Page.allCases, selection: railSelection(Page.allCases)) }
+        }
+        .background(AppBackdrop())
+    }
+
+    private var stack: some View {
         NavigationStack(path: Binding(
             get: { profile.map { [$0.id] } ?? [] },
             set: { profileId = $0.last ?? "" }
         )) {
             VStack(spacing: 0) {
-                LogoHeading()
-                PagesView(pages: Page.allCases, selection: $page) { content($0) }
+                if !foldable { LogoHeading() }
+                PagesView(pages: Page.allCases, selection: $page, showsBar: !foldable) { content($0) }
             }
             .background(AppBackdrop())
             .toolbar(.hidden, for: .navigationBar)
@@ -137,7 +154,7 @@ struct RootView: View {
             // The heading runs across both panes, so the family and what's beside it start at the
             // same height.
             VStack(spacing: 0) {
-            LogoHeading()
+            if !foldable { LogoHeading() }
             HStack(spacing: 0) {
                 FamilyPage(selectedId: profile?.id, onPick: { profileId = $0.id })
                     .frame(width: listWidth)
@@ -145,13 +162,14 @@ struct RootView: View {
                 Group {
                     if let profile { profileView(profile) }
                     else {
-                        PagesView(pages: right, selection: Binding(get: { right.contains(page) ? page : .feed }, set: { page = $0 })) { content($0) }
+                        PagesView(pages: right, selection: Binding(get: { right.contains(page) ? page : .feed }, set: { page = $0 }), showsBar: !foldable) { content($0) }
                     }
                 }
                 // Rows stretched across a 13-inch screen are hard to read, so the pages keep to a
                 // column of at most 640 points.
-                .safeAreaPadding(.horizontal, Self.columnInset(paneWidth: geo.size.width - listWidth - 1))
+                .safeAreaPadding(.horizontal, Self.columnInset(paneWidth: geo.size.width - listWidth - 1 - (foldable ? SideRail.width : 0)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if foldable { SideRail(pages: right, selection: railSelection(right)) }
             }
             }
         }
