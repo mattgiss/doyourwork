@@ -417,6 +417,28 @@ final class DOYOURWORKUITests: XCTestCase {
 
     // MARK: Tests
 
+    /// On a foldable (the iPhone Duo; `-sideRail` stands in for one here) the heading and the tab
+    /// bar give way to a rail down the right-hand side, and its tabs stay while a profile is open:
+    /// picking one closes the profile.
+    func testAFoldableHasASideRail() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-resetData", "-demoData", "-sideRail"]
+        app.launch()
+        let feed = app.buttons["page-feed"]
+        XCTAssertTrue(feed.waitForExistence(timeout: wait))
+        XCTAssertFalse(app.staticTexts["DOYOURWORK"].exists, "the heading should give way to the rail")
+        let width = app.windows.firstMatch.frame.width
+        XCTAssertGreaterThan(feed.frame.minX, width * 0.7, "the tabs should be down the right-hand side")
+        if !showsTwoPanes(app) {
+            XCTAssertGreaterThanOrEqual(feed.frame.minY, app.buttons["page-family"].frame.maxY - 1, "the tabs should be stacked")
+        }
+        open("riley", in: app)
+        XCTAssertTrue(isOnScreen(feed), "the rail should stay beside a profile")
+        feed.tap()
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: wait), "the rail's feed tab should go to the feed")
+        XCTAssertTrue(until(wait) { !self.isOnScreen(app.buttons["back"]) }, "and close the profile")
+    }
+
     func testADayFromPickingToSubmitting() {
         let app = launch(["-resetData", "-demoFamily"])
 

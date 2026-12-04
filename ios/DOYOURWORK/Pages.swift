@@ -15,22 +15,67 @@ enum Page: String, CaseIterable, Identifiable {
     }
 }
 
-/// Pages side by side, swiped between, with the tab bar floating over the bottom.
+/// Pages side by side, swiped between, with the tab bar floating over the bottom. With
+/// `showsBar` off (a foldable, where `SideRail` holds the tabs) the pages run the full height.
 struct PagesView<Content: View>: View {
     let pages: [Page]
     @Binding var selection: Page
+    var showsBar = true
     @ViewBuilder let content: (Page) -> Content
 
     var body: some View {
         TabView(selection: $selection) {
             ForEach(pages) { page in
                 // Room at the bottom so the last tile can scroll out from under the bar.
-                content(page).safeAreaPadding(.bottom, 76).tag(page)
+                content(page).safeAreaPadding(.bottom, showsBar ? 76 : 0).tag(page)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .overlay(alignment: .bottom) { TabBar(pages: pages, selection: $selection).padding(.bottom, 4) }
+        .overlay(alignment: .bottom) {
+            if showsBar { TabBar(pages: pages, selection: $selection).padding(.bottom, 4) }
+        }
     }
+}
+
+/// On a foldable (the iPhone Duo), folded or open: a slim column down the trailing edge holding
+/// what would otherwise sit across the top and bottom, the app's mark and the tabs, so the pages
+/// get the full height.
+struct SideRail: View {
+    let pages: [Page]
+    @Binding var selection: Page
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image("DYWMark").resizable().scaledToFit().frame(width: 44)
+                .padding(.top, 12)
+                .accessibilityLabel("DOYOURWORK").accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            TabBar(pages: pages, selection: $selection, vertical: true).padding(.bottom, 8)
+        }
+        .frame(width: SideRail.width)
+    }
+
+    static let width: CGFloat = 76
+}
+
+/// Reports whether the app is on a device with a hinge (the iPhone Duo), folded or open. Before
+/// iOS 27.1 there's no way to ask, and no foldable iPhone either.
+struct HingeReader: UIViewRepresentable {
+    let onChange: (Bool) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        // The iOS 27.1 SDK came with Xcode 27.1 (Swift 6.4.1); CI's older Xcode builds without it.
+        #if compiler(>=6.4.1)
+        if #available(iOS 27.1, *) {
+            view.addInteraction(UIHingeInteraction { _, update in onChange(update.hinge != nil) })
+        }
+        #endif
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
 /// The bar along the bottom, in the iOS 27 style: a floating pill holding the pages, the current
@@ -39,17 +84,27 @@ struct TabBar: View {
     @EnvironmentObject var fb: Feedback
     let pages: [Page]
     @Binding var selection: Page
+    /// Stacked top to bottom, for `SideRail`.
+    var vertical = false
     @Namespace private var bubble
 
     var body: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 2) {
+        if vertical {
+            VStack(spacing: 2) {
                 ForEach(pages) { page in item(page) }
             }
             .padding(5)
             .barFill(Capsule())
+        } else {
+            HStack(spacing: 10) {
+                HStack(spacing: 2) {
+                    ForEach(pages) { page in item(page) }
+                }
+                .padding(5)
+                .barFill(Capsule())
+            }
+            .padding(.horizontal, 16)
         }
-        .padding(.horizontal, 16)
     }
 
     private func item(_ page: Page) -> some View {
@@ -62,7 +117,7 @@ struct TabBar: View {
                 Text(page.rawValue.prefix(1).uppercased() + page.rawValue.dropFirst()).font(.app(fixedSize: 11, weight: .semibold))
             }
             .foregroundStyle(on ? Palette.heat.stops[0] : Color.appText.opacity(0.85))
-            .frame(width: 72, height: 48)
+            .frame(width: vertical ? 56 : 72, height: vertical ? 56 : 48)
             .background {
                 if on { Capsule().fill(TabBar.bubbleColor).matchedGeometryEffect(id: "bubble", in: bubble) }
             }

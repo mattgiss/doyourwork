@@ -103,24 +103,46 @@ data class TabPage(val id: String, val label: String, val icon: @Composable () -
  */
 @Composable
 fun TabBar(pages: List<TabPage>, current: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val fb = LocalFeedback.current
-    val main = Palette.HEAT.stops[0]
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.barFill(CircleShape).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            pages.forEachIndexed { i, page ->
-                val on = i == current
-                val tint = if (on) main else Ink.copy(alpha = 0.85f)
-                Column(
-                    Modifier.size(72.dp, 48.dp).clip(CircleShape).background(if (on) bubbleColor() else Color.Transparent)
-                        .clickable(onClickLabel = "go to ${page.label}") { fb.tap(); onPick(i) }
-                        .semantics { selected = on },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(page.icon(), contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
-                    Text(page.label, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1)
-                }
-            }
+            pages.forEachIndexed { i, page -> TabItem(page, i == current, 72.dp, 48.dp) { onPick(i) } }
+        }
+    }
+}
+
+/** One page in a tab bar: its icon over its name, the current one on a darker bubble. */
+@Composable
+private fun TabItem(page: TabPage, on: Boolean, width: Dp, height: Dp, onPick: () -> Unit) {
+    val fb = LocalFeedback.current
+    val tint = if (on) Palette.HEAT.stops[0] else Ink.copy(alpha = 0.85f)
+    Column(
+        Modifier.size(width, height).clip(CircleShape).background(if (on) bubbleColor() else Color.Transparent)
+            .clickable(onClickLabel = "go to ${page.label}") { fb.tap(); onPick() }
+            .semantics { selected = on },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(page.icon(), contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
+        Text(page.label, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+/** How wide [SideRail] is. */
+val SideRailWidth = 76.dp
+
+/**
+ * On a foldable, folded or open: a slim column down the right-hand edge holding what would
+ * otherwise sit across the top and bottom, the app's mark and the tabs, so the pages get the full
+ * height. As on iOS (`SideRail`).
+ */
+@Composable
+fun SideRail(pages: List<TabPage>, current: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.width(SideRailWidth).padding(top = 12.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(painterResource(R.drawable.dyw_mark), contentDescription = null,
+            modifier = Modifier.width(44.dp).height(34.5.dp).semantics { contentDescription = "DOYOURWORK" })
+        Spacer(Modifier.weight(1f))
+        Column(Modifier.barFill(CircleShape).padding(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            pages.forEachIndexed { i, page -> TabItem(page, i == current, 56.dp, 56.dp) { onPick(i) } }
         }
     }
 }
