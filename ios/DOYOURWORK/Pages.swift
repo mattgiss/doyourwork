@@ -66,9 +66,12 @@ struct HingeReader: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
+        // The iOS 27.1 SDK came with Xcode 27.1 (Swift 6.4.1); CI's older Xcode builds without it.
+        #if compiler(>=6.4.1)
         if #available(iOS 27.1, *) {
             view.addInteraction(UIHingeInteraction { _, update in onChange(update.hinge != nil) })
         }
+        #endif
         return view
     }
 
