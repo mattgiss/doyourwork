@@ -37,45 +37,98 @@ struct PagesView<Content: View>: View {
     }
 }
 
-/// On a foldable (the iPhone Duo), folded or open: a slim column down the trailing edge holding
-/// what would otherwise sit across the top and bottom, the app's mark and the tabs, so the pages
-/// get the full height.
+/// On a foldable, folded or open: a slim column down the trailing edge holding what would
+/// otherwise sit across the top and bottom, the app's mark and the tabs, so the pages get the full
+/// height. On the iPhone Duo it goes in the column iOS keeps down the right for the clock and
+/// status icons, under them, so it takes no room from the pages; elsewhere (`-sideRail` in UI
+/// tests) it's a column of its own.
 struct SideRail: View {
     let pages: [Page]
     @Binding var selection: Page
+    var column: StatusColumn? = nil
 
     var body: some View {
+        if let column {
+            rail(markTop: 8)
+                .frame(width: column.width)
+                .padding(.top, column.top)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea(.container, edges: .trailing)
+        } else {
+            rail(markTop: 12).frame(width: SideRail.width)
+        }
+    }
+
+    private func rail(markTop: CGFloat) -> some View {
         VStack(spacing: 0) {
             Image("DYWMark").resizable().scaledToFit().frame(width: 44)
-                .padding(.top, 12)
+                .padding(.top, markTop)
                 .accessibilityLabel("DOYOURWORK").accessibilityAddTraits(.isHeader)
             Spacer(minLength: 12)
             TabBar(pages: pages, selection: $selection, vertical: true).padding(.bottom, 8)
         }
-        .frame(width: SideRail.width)
     }
 
+    /// The width of the rail's own column, where iOS has none.
     static let width: CGFloat = 76
 }
 
-/// Reports whether the app is on a device with a hinge (the iPhone Duo), folded or open. Before
-/// iOS 27.1 there's no way to ask, and no foldable iPhone either.
-struct HingeReader: UIViewRepresentable {
-    let onChange: (Bool) -> Void
+/// The iPhone Duo's status column: as wide as the right safe-area inset, with the clock and status
+/// icons in its top `top` points.
+struct StatusColumn: Equatable {
+    var width: CGFloat
+    var top: CGFloat
+}
 
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
+/// Reports the status column on a device with a hinge (the iPhone Duo), folded or open, and nil
+/// anywhere else. Before iOS 27.1 there's no way to ask, and no foldable iPhone either.
+struct StatusColumnReader: UIViewRepresentable {
+    let onChange: (StatusColumn?) -> Void
+
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
+        view.onChange = onChange
         view.isUserInteractionEnabled = false
         // The iOS 27.1 SDK came with Xcode 27.1 (Swift 6.4.1); CI's older Xcode builds without it.
         #if compiler(>=6.4.1)
         if #available(iOS 27.1, *) {
-            view.addInteraction(UIHingeInteraction { _, update in onChange(update.hinge != nil) })
+            view.addInteraction(UIHingeInteraction { [weak view] _, update in
+                view?.hasHinge = update.hinge != nil
+                view?.report()
+            })
         }
         #endif
         return view
     }
 
-    func updateUIView(_ uiView: UIView, context: Context) {}
+    func updateUIView(_ uiView: Probe, context: Context) { uiView.onChange = onChange }
+
+    final class Probe: UIView {
+        var onChange: (StatusColumn?) -> Void = { _ in }
+        var hasHinge = false
+        private var last: StatusColumn??
+
+        override func layoutSubviews() { super.layoutSubviews(); report() }
+        override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); report() }
+
+        func report() {
+            var column: StatusColumn?
+            #if compiler(>=6.4.1)
+            if #available(iOS 27.1, *), hasHinge, let window, window.safeAreaInsets.right > 0 {
+                let edge = window.bounds.maxX - 1
+                // The clock and status icons: what iOS reserves against the right edge.
+                let top = window.reservedRegions(kind: .occlusion)
+                    .filter { $0.frame.maxX >= edge }
+                    .map(\.frame.maxY).max() ?? 0
+                column = StatusColumn(width: window.safeAreaInsets.right, top: top)
+            }
+            #endif
+            guard last != .some(column) else { return }
+            last = .some(column)
+            let onChange = onChange
+            DispatchQueue.main.async { onChange(column) }
+        }
+    }
 }
 
 /// The bar along the bottom, in the iOS 27 style: a floating pill holding the pages, the current

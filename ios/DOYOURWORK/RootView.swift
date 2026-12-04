@@ -27,8 +27,14 @@ struct RootView: View {
     @SceneStorage("person") private var personId = ""
     /// "Switch person" was tapped in settings: ask whose profile, even on a phone that's someone's.
     @SceneStorage("choosing") private var choosing = false
-    /// On a foldable (the iPhone Duo), folded or open: the tabs move into `SideRail` down the side.
-    @State private var foldable = AppStore.launchArguments.contains("-sideRail")
+    /// On the iPhone Duo, folded or open: its status column, where `SideRail` goes.
+    @State private var column: StatusColumn?
+    /// UI tests ask for the rail on a phone without a status column, where it takes a column of its own.
+    private let forcedRail = AppStore.launchArguments.contains("-sideRail")
+    /// The tabs move into `SideRail` down the side.
+    private var foldable: Bool { column != nil || forcedRail }
+    /// The rail in a column of its own, beside the pages.
+    private var ownRail: Bool { foldable && column == nil }
 
     /// The rail's tabs: picking one closes any open profile and goes to that page.
     private func railSelection(_ pages: [Page]) -> Binding<Page> {
@@ -54,7 +60,7 @@ struct RootView: View {
 
     var body: some View {
         layout
-            .background(HingeReader { has in if has { foldable = true } })
+            .background(StatusColumnReader { column = $0 })
             .onAppear {
                 if AppStore.uiTesting && AppStore.launchArguments.contains("-resetData") && !Self.testResetDone {
                     Self.testResetDone = true; reset()
@@ -121,7 +127,10 @@ struct RootView: View {
         HStack(spacing: 0) {
             stack
             // Beside the stack, so it stays put while a profile is open over the pages.
-            if foldable { SideRail(pages: Page.allCases, selection: railSelection(Page.allCases)) }
+            if ownRail { SideRail(pages: Page.allCases, selection: railSelection(Page.allCases)) }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let column { SideRail(pages: Page.allCases, selection: railSelection(Page.allCases), column: column) }
         }
         .background(AppBackdrop())
     }
@@ -167,10 +176,13 @@ struct RootView: View {
                 }
                 // Rows stretched across a 13-inch screen are hard to read, so the pages keep to a
                 // column of at most 640 points.
-                .safeAreaPadding(.horizontal, Self.columnInset(paneWidth: geo.size.width - listWidth - 1 - (foldable ? SideRail.width : 0)))
+                .safeAreaPadding(.horizontal, Self.columnInset(paneWidth: geo.size.width - listWidth - 1 - (ownRail ? SideRail.width : 0)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if foldable { SideRail(pages: right, selection: railSelection(right)) }
+                if ownRail { SideRail(pages: right, selection: railSelection(right)) }
             }
+            }
+            .overlay(alignment: .topTrailing) {
+                if let column { SideRail(pages: right, selection: railSelection(right), column: column) }
             }
         }
         .background(AppBackdrop())
