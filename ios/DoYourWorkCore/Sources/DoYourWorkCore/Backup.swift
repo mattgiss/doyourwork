@@ -204,7 +204,8 @@ public struct Backup: Codable, Equatable {
             var chore = c
             if choreIds.contains(c.id) {
                 let fresh = ChoreIntake.make(name: c.name, minutes: c.tiers.first ?? 5, takenIds: choreIds)
-                chore = Chore(id: fresh.id, name: c.name, cat: c.cat, pts: c.pts, tiers: c.tiers, tierDays: c.tierDays)
+                chore = Chore(id: fresh.id, name: c.name, cat: c.cat, pts: c.pts, tiers: c.tiers, tierDays: c.tierDays,
+                              weekdays: c.weekdays, everyDays: c.everyDays)
             }
             choreIds.insert(chore.id); byName[chore.name.lowercased()] = chore.id
             choreMap[c.id] = chore.id

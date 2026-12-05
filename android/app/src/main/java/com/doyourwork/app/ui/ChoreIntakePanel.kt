@@ -50,7 +50,7 @@ fun ChoreIntakePanel(existing: List<Chore>, onDone: (List<Chore>) -> Unit) {
                 found += ChoreIntake.parse(text, existing).map { Found(it.name, it.tiers[0]) }
                 reviewing = true
             }
-            Text("Sorted on this phone. Nothing you write or say here is sent anywhere by this app.",
+            Text("Your list is turned into chores right here on your phone. Nothing you type or say leaves it.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val chosen = found.filter { it.on && ChoreIntake.tidyName(it.name) != null }

@@ -37,7 +37,16 @@ data class Chore(
     val pts: Int,
     val tiers: List<Int>,
     val tierDays: List<Int>,
-)
+    /** The days of the week it's due, 1 Sunday to 7 Saturday (as iOS's `Calendar` counts them).
+     *  Null or empty for none. Takes the place of [everyDays] when both are set. See [com.doyourwork.app.engine.Engine.isDue]. */
+    val weekdays: List<Int>? = null,
+    /** Due again this many days after anyone in the family last did it. Null for no repeat. Older
+     *  saves and older versions of the app don't have either, and treat the chore as any day. */
+    val everyDays: Int? = null,
+) {
+    /** Whether it repeats on a schedule at all. */
+    val hasSchedule: Boolean get() = !weekdays.isNullOrEmpty() || (everyDays ?: 0) > 0
+}
 
 object Status {
     const val PENDING = "pending"

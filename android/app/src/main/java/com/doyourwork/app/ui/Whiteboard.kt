@@ -309,6 +309,8 @@ fun ChoreTile(
     height: Dp = 92.dp,
     /** Shown in place of the verdict: "Yes" and "No" on a chore that's waiting. */
     actions: (@Composable RowScope.() -> Unit)? = null,
+    /** On a schedule and due today: said beside the minutes. */
+    due: Boolean = false,
     onToggle: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
@@ -326,7 +328,7 @@ fun ChoreTile(
     val quiet = if (lit) palette.ink.copy(alpha = 0.85f) else Done
     val action = if (onToggle != null && status == null) {
         Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-    } else Modifier.semantics(mergeDescendants = true) { contentDescription = "$name, ${verdict?.first ?: "${minutes} minutes"}" }
+    } else Modifier.semantics(mergeDescendants = true) { contentDescription = "$name, ${verdict?.first ?: "${minutes} minutes"}${if (due && verdict == null) ", due today" else ""}" }
     Column(
         (if (lit) modifier.clip(TileShape).background(palette.stops[0]) else modifier.panel(TileShape).clip(TileShape)).then(action)
             .alpha(if (faded) 0.45f else 1f).height(height).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -338,7 +340,8 @@ fun ChoreTile(
             if (actions != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = actions)
             else if (verdict != null) Text(verdict.first, color = verdict.second ?: quiet, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f))
-            else Text("${minutes}m", color = quiet, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            else Text(if (due) "${minutes}m · due today" else "${minutes}m", color = quiet, style = MaterialTheme.typography.labelLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (badge.isNotEmpty()) Text(badge, fontWeight = FontWeight.Black, color = if (lit) palette.ink else if (escalLevel == 1) Warn else Bad)
         }
     }

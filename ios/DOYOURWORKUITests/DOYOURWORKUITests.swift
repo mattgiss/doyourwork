@@ -824,6 +824,61 @@ final class DOYOURWORKUITests: XCTestCase {
         unlockAdmin(in: app, code: "1357")
     }
 
+    /// A chore on a schedule: set in its editor, it goes to the top of the picker marked "due today"
+    /// on its day, "Suggest a card" puts it in, and one due tomorrow is listed under the chores.
+    func testAChoreOnAScheduleIsDueOnItsDay() {
+        let app = launch(["-resetData", "-demoFamily"])
+        unlockAdmin(in: app)
+        adminSection("Chores", in: app)
+        tapOnceThere(app.buttons["add-chores"])
+        type("feed the fish 2 minutes, water the plants", into: app.textViews["chore-text"])
+        app.buttons["Sort into chores"].tap()
+        let addTwo = app.buttons["Add 2 chores"]
+        XCTAssertTrue(addTwo.waitForExistence(timeout: wait))
+        addTwo.tap()
+        let save = app.buttons["Save"]
+
+        // The fish every 3 days: never fed, so due today.
+        let editFish = app.buttons["Edit feed the fish"]
+        reveal(editFish, in: app)
+        editFish.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: wait))
+        app.buttons["Every few days"].tap()
+        XCTAssertTrue(app.steppers["chore-every"].waitForExistence(timeout: wait))
+        XCTAssertEqual(app.steppers["chore-every"].label, "Every 3 days")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: wait))
+        XCTAssertTrue(app.staticTexts["Every 3 days"].waitForExistence(timeout: wait), "the list says how often it comes round")
+
+        // The plants on tomorrow's day of the week.
+        let tomorrow = Calendar.current.component(.weekday, from: Date().addingTimeInterval(86_400))
+        let editPlants = app.buttons["Edit water the plants"]
+        reveal(editPlants, in: app)
+        editPlants.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: wait))
+        app.buttons["Set days"].tap()
+        XCTAssertFalse(save.isEnabled, "set days needs a day")
+        app.buttons["weekday-\(tomorrow)"].tap()
+        XCTAssertTrue(save.isEnabled)
+        screenshot("40-chore-schedule", of: app)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: wait))
+
+        open("riley", in: app)
+        let fish = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'feed the fish, due today'")).firstMatch
+        XCTAssertTrue(fish.waitForExistence(timeout: wait), "the fish is marked due today")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'water the plants, due today'")).firstMatch.exists,
+                       "the plants aren't due till tomorrow")
+        let ahead = app.descendants(matching: .any)["tomorrow"]
+        reveal(ahead, in: app)
+        XCTAssertTrue(ahead.label.contains("water the plants"), "tomorrow's chores are listed: \(ahead.label)")
+        XCTAssertFalse(ahead.label.contains("feed the fish"))
+        reveal(fish, in: app)
+        tapOnceThere(app.buttons["Suggest a card"])
+        XCTAssertTrue(until(wait) { fish.value as? String == "checked" }, "a suggested card starts with what's due")
+        screenshot("41-picker-due-today", of: app)
+    }
+
     /// Everything the app holds can be wiped from inside it.
     func testEraseEverythingStartsOver() throws {
         let app = launch(["-resetData", "-demoData"])

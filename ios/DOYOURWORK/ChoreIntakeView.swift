@@ -53,8 +53,8 @@ struct ChoreIntakeView: View {
             found = ChoreIntake.parse(text, existing: existing).map { Found(id: $0.id, name: $0.name, minutes: $0.tiers[0]) }
         }
         Text(store.isLinked
-             ? "Sorted on this device. Only the chores you add are shared with the family's phones."
-             : "Sorted on this device. Nothing you write or say here is sent anywhere by this app.")
+             ? "Your list is turned into chores right here on this device. Only the chores you add are shared with your family."
+             : "Your list is turned into chores right here on this device. Nothing you type or say leaves it.")
             .font(.app(.caption2)).foregroundStyle(.secondary)
     }
 

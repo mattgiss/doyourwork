@@ -104,7 +104,12 @@ private struct ChoresCard: View {
             VStack(spacing: 0) {
                 ForEach(store.pool) { c in
                     HStack(spacing: 8) {
-                        Text(c.name).font(.app(.callout)).foregroundStyle(Color.appText).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(c.name).font(.app(.callout)).foregroundStyle(Color.appText).lineLimit(1)
+                            if let when = Engine.scheduleText(c) {
+                                Text(when).font(.app(.caption)).foregroundStyle(Color.done).lineLimit(1)
+                            }
+                        }
                         Spacer()
                         Text("\(c.tiers.first ?? 0) min").font(.app(.footnote)).foregroundStyle(Color.done)
                         Button("Edit") { fb.tap(); gate.requireAdmin { editing = c } }

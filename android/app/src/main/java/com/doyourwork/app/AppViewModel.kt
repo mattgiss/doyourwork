@@ -67,6 +67,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return Engine.pickableChores(store.pool, playerId, logs, now(), since)
     }
 
+    /** Chores on a schedule that are due today and nobody has done yet. */
+    fun dueToday(logs: List<ChoreLog>): Set<String> = Engine.dueIds(store.pool, today(), logs, zone)
+
+    /** Chores on a schedule that come due tomorrow (not counting ones already due today). */
+    fun dueTomorrow(logs: List<ChoreLog>): List<Chore> = Engine.dueTomorrow(store.pool, logs, now(), zone)
+
     fun todaysLogs(playerId: String, logs: List<ChoreLog>): List<ChoreLog> =
         logs.filter { it.playerId == playerId && Engine.dayOf(it.timestamp, zone) == today() }
 
@@ -605,10 +611,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Renames or re-times a chore. Its id, and so its history, stays the same. */
-    fun updateChore(chore: Chore, name: String, minutes: Int) {
+    fun updateChore(chore: Chore, name: String, minutes: Int, weekdays: List<Int>? = null, everyDays: Int? = null) {
         val clean = ChoreIntake.tidyName(name) ?: return
         val f = store.family.value
-        store.setFamily(f.copy(chores = store.pool.map { if (it.id == chore.id) ChoreIntake.make(clean, minutes, id = chore.id) else it }), now())
+        val days = weekdays?.takeIf { it.isNotEmpty() }?.distinct()?.sorted()
+        val updated = ChoreIntake.make(clean, minutes, id = chore.id)
+            .copy(weekdays = days, everyDays = if (days == null) everyDays?.takeIf { it > 0 } else null)
+        store.setFamily(f.copy(chores = store.pool.map { if (it.id == chore.id) updated else it }), now())
         requestSync()
     }
 

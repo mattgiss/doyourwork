@@ -64,6 +64,7 @@ import com.doyourwork.app.engine.Engine
 import com.doyourwork.app.engine.Phrase
 import com.doyourwork.app.engine.PlayerCharacter
 import com.doyourwork.app.model.Card
+import com.doyourwork.app.model.Chore
 import com.doyourwork.app.model.ChoreLog
 import com.doyourwork.app.model.EnrichedChore
 import com.doyourwork.app.model.Player
@@ -230,14 +231,17 @@ fun PlayerScreen(
     val others = vm.takenByOthers(player.id, logs)
     // Used up for today: awaiting a parent, approved, or on the card and not yet submitted.
     // A rejected chore isn't — it can be done again.
+    // Chores on a schedule that are due today go to the top of the picker, marked.
+    val due = remember(logs, now, family) { vm.dueToday(logs) }
+    val tomorrow = remember(logs, now, family) { vm.dueTomorrow(logs) }
     val taken = Engine.standingToday(statusToday) + card?.choreIds.orEmpty().filter { it !in statusToday } + others.keys
 
     // Picking (a day's card, or a bonus round): the chores to pick from. Its minutes and buttons sit
     // in the card at the top, the chores fill the rest.
     val pickFrom = when {
         daring && canDare -> null
-        card == null -> pool.filter { it.id !in others }
-        bonusPicking -> pool.filter { it.id !in taken }
+        card == null -> Engine.dueFirst(pool.filter { it.id !in others }, due)
+        bonusPicking -> Engine.dueFirst(pool.filter { it.id !in taken }, due)
         else -> null
     }
     val bonus = card != null && bonusPicking
@@ -249,7 +253,7 @@ fun PlayerScreen(
             onName = { naming = true }, daring = daring, onDare = if (canDare) ({ daring = true }) else null, onEditLook = onEditLook,
             onEdit = { requireAdmin { editing = true } },
             extra = pickFrom?.let { from -> {
-                PickerControls(player.id, from, bonus, vm.pickDrafts) {
+                PickerControls(player.id, from, bonus, vm.pickDrafts, due) {
                     if (bonus) { vm.logBonus(player, it); fb.submit(); bonusPicking = false }
                     else { vm.lockIn(player, it); fb.lockIn() }
                 }
@@ -261,11 +265,11 @@ fun PlayerScreen(
                     "Today's earlier chores were turned down, so let's build a new card.".takeIf { vm.rejectedToday(player.id, logs) },
                     "Someone else already has ${if (others.size == 1) "one" else "${others.size}"} of today's chores.".takeIf { others.isNotEmpty() },
                 )
-                Picker(player.id, pickFrom.orEmpty(), bonus = false, notes = notes, drafts = vm.pickDrafts)
+                Picker(player.id, pickFrom.orEmpty(), bonus = false, notes = notes, drafts = vm.pickDrafts, due = due, tomorrow = tomorrow)
             }
-            bonusPicking -> Picker(player.id, pickFrom.orEmpty(), bonus = true, drafts = vm.pickDrafts)
+            bonusPicking -> Picker(player.id, pickFrom.orEmpty(), bonus = true, drafts = vm.pickDrafts, due = due)
             else -> {
-                CardRun(vm, player, card, logs, todays, others, hinge, bonusLeft = vm.store.pool.count { it.id !in taken }) { bonusPicking = true }
+                CardRun(vm, player, card, logs, todays, others, hinge, tomorrow, bonusLeft = vm.store.pool.count { it.id !in taken }) { bonusPicking = true }
             }
         }
     }
@@ -283,6 +287,10 @@ private fun Picker(
     /** Half-picked cards, kept in the view model: they outlive this screen being rebuilt, as it
      *  is when a phone with a keyboard (the Titan) is turned or a foldable changes layout. */
     drafts: MutableMap<String, List<String>>,
+    /** Chores due today, marked on their tiles. */
+    due: Set<String> = emptySet(),
+    /** Chores coming due tomorrow, listed under the tiles. */
+    tomorrow: List<Chore> = emptyList(),
 ) {
     val draftKey = "$playerId|$bonus"
     val picked = drafts[draftKey].orEmpty()
@@ -302,7 +310,7 @@ private fun Picker(
             val fits = isPicked || c.currentMinutes <= remaining
             ChoreTile(
                 name = c.name, minutes = c.currentMinutes, escalLevel = c.escalLevel, checked = isPicked, modifier = m,
-                picking = true, faded = !fits,
+                picking = true, faded = !fits, due = c.id in due,
                 onToggle = {
                     if (isPicked) { fb.tick(false); drafts[draftKey] = picked - c.id }
                     else if (fits) { fb.tick(true); drafts[draftKey] = picked + c.id }
@@ -310,6 +318,7 @@ private fun Picker(
                 },
             )
         }
+        TomorrowStrip(tomorrow)
     }
 }
 
@@ -324,6 +333,8 @@ private fun PickerControls(
     pool: List<EnrichedChore>,
     bonus: Boolean,
     drafts: MutableMap<String, List<String>>,
+    /** Chores due today: "Suggest a card" puts them in first. */
+    due: Set<String>,
     onConfirm: (List<EnrichedChore>) -> Unit,
 ) {
     val draftKey = "$playerId|$bonus"
@@ -349,7 +360,7 @@ private fun PickerControls(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!bonus) Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.18f))
-                .clickable { fb.fill(); drafts[draftKey] = Engine.suggestFill(picked, pool) }, contentAlignment = Alignment.Center) {
+                .clickable { fb.fill(); drafts[draftKey] = Engine.suggestFill(picked, pool, due = due) }, contentAlignment = Alignment.Center) {
                 Text(if (chosen.isEmpty()) "Suggest a card" else "Fill it up", color = ink, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
@@ -380,6 +391,8 @@ private fun CardRun(
     /** Chores another player has in today: chore id → their name. */
     others: Map<String, String>,
     hinge: Hinge?,
+    /** Chores coming due tomorrow, listed under today's. */
+    tomorrow: List<Chore>,
     bonusLeft: Int,
     onBonus: () -> Unit,
 ) {
@@ -492,6 +505,7 @@ private fun CardRun(
                         ChoreTile(l.choreName, Engine.choreMinutes(l, vm.store.poolById), 0, checked = true, modifier = m, status = Status.REJECTED)
                     }
                 }
+                TomorrowStrip(tomorrow)
                 // On a short screen (a folded or open iPhone-Duo-like foldable, or a small phone turned
                 // sideways) the chores would get a strip of their own, so what sits under them scrolls
                 // with them instead. Not in tabletop posture, where the hinge already splits them.
