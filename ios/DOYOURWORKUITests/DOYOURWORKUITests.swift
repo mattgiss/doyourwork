@@ -1333,7 +1333,18 @@ final class DOYOURWORKUITests: XCTestCase {
     private func phonesSection(in app: XCUIApplication) {
         unlockAdmin(in: app)
         adminSection("Phones", in: app)
-        reveal(app.buttons["Add a phone"], in: app)
+        let add = app.buttons["Add a phone"]
+        reveal(add, in: app)
+        // "Add a phone" can stop half under the floating tab bar, where a tap lands on the Feed
+        // tab instead (seen on the iPhone 17 Pro runner). Nudge it up clear of the bar.
+        let bar = app.buttons["page-feed"]
+        for _ in 0..<4 {
+            guard let button = try? add.snapshot().frame, let tab = try? bar.snapshot().frame,
+                  tab.minY > app.frame.midY, button.maxX > tab.minX, button.minX < tab.maxX,
+                  button.maxY > tab.minY - 12 else { break }
+            nudgeUp(app)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
     }
 
     private func label(startingWith text: String, in app: XCUIApplication) -> XCUIElement {
