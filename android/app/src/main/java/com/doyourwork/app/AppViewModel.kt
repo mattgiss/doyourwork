@@ -599,7 +599,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val fresh = ArrayList<Chore>()
         for (c in chores) {
             if (!names.add(c.name.lowercase())) continue
-            val chore = if (c.id in ids) ChoreIntake.make(c.name, c.tiers.firstOrNull() ?: 5, ids) else c
+            val chore = if (c.id in ids) ChoreIntake.make(c.name, c.tiers.firstOrNull() ?: 5, ids)
+                .copy(weekdays = c.weekdays, everyDays = c.everyDays) else c
             ids += chore.id; fresh += chore
         }
         if (fresh.isNotEmpty()) {

@@ -831,24 +831,25 @@ final class DOYOURWORKUITests: XCTestCase {
         unlockAdmin(in: app)
         adminSection("Chores", in: app)
         tapOnceThere(app.buttons["add-chores"])
-        type("feed the fish 2 minutes, water the plants", into: app.textViews["chore-text"])
+        // The fish every 3 days, said in the list itself: never fed, so due today.
+        type("feed the fish 2 minutes every 3 days, water the plants", into: app.textViews["chore-text"])
         app.buttons["Sort into chores"].tap()
         let addTwo = app.buttons["Add 2 chores"]
         XCTAssertTrue(addTwo.waitForExistence(timeout: wait))
+        XCTAssertTrue(app.staticTexts["Every 3 days"].exists, "the review says how often it was said to come round")
+        screenshot("39-intake-schedule", of: app)
         addTwo.tap()
         let save = app.buttons["Save"]
+        XCTAssertTrue(app.staticTexts["Every 3 days"].waitForExistence(timeout: wait), "the list says how often it comes round")
 
-        // The fish every 3 days: never fed, so due today.
+        // Its editor opens on that schedule.
         let editFish = app.buttons["Edit feed the fish"]
         reveal(editFish, in: app)
         editFish.tap()
-        XCTAssertTrue(save.waitForExistence(timeout: wait))
-        app.buttons["Every few days"].tap()
         XCTAssertTrue(app.steppers["chore-every"].waitForExistence(timeout: wait))
         XCTAssertEqual(app.steppers["chore-every"].label, "Every 3 days")
-        save.tap()
+        app.buttons["Cancel"].tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: wait))
-        XCTAssertTrue(app.staticTexts["Every 3 days"].waitForExistence(timeout: wait), "the list says how often it comes round")
 
         // The plants on tomorrow's day of the week.
         let tomorrow = Calendar.current.component(.weekday, from: Date().addingTimeInterval(86_400))

@@ -492,7 +492,11 @@ final class AppStore: ObservableObject {
         var names = Set(pool.map { $0.name.lowercased() }), ids = Set(pool.map(\.id))
         var fresh: [Chore] = []
         for chore in chores where names.insert(chore.name.lowercased()).inserted {
-            let c = ids.contains(chore.id) ? ChoreIntake.make(name: chore.name, minutes: chore.tiers.first ?? 5, takenIds: ids) : chore
+            var c = chore
+            if ids.contains(chore.id) {
+                c = ChoreIntake.make(name: chore.name, minutes: chore.tiers.first ?? 5, takenIds: ids)
+                c.weekdays = chore.weekdays; c.everyDays = chore.everyDays
+            }
             ids.insert(c.id)
             fresh.append(c)
         }

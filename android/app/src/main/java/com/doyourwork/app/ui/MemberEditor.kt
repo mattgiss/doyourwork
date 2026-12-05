@@ -100,7 +100,7 @@ fun ChoreEditor(vm: AppViewModel, chore: Chore, pool: List<Chore>, onDismiss: ()
         mutableStateOf(when { !chore.weekdays.isNullOrEmpty() -> Repeats.SET_DAYS; (chore.everyDays ?: 0) > 0 -> Repeats.EVERY_FEW; else -> Repeats.ANY_DAY })
     }
     var weekdays by remember { mutableStateOf(chore.weekdays.orEmpty().toSet()) }
-    var everyDays by remember { mutableStateOf((chore.everyDays ?: 3).coerceIn(2, 30)) }
+    var everyDays by remember { mutableStateOf((chore.everyDays ?: 3).coerceIn(1, 30)) }
     val fb = LocalFeedback.current
     val clean = ChoreIntake.tidyName(name)
     val clash = clean != null && pool.any { it.id != chore.id && it.name.equals(clean, ignoreCase = true) }
@@ -145,11 +145,11 @@ fun ChoreEditor(vm: AppViewModel, chore: Chore, pool: List<Chore>, onDismiss: ()
                     }
                     Repeats.EVERY_FEW -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { everyDays-- }, enabled = everyDays > 2, modifier = Modifier.widthIn(min = 40.dp)) { Text("–") }
-                            Text("Every $everyDays days", modifier = Modifier.testTag("every-days"))
+                            TextButton(onClick = { everyDays-- }, enabled = everyDays > 1, modifier = Modifier.widthIn(min = 40.dp)) { Text("–") }
+                            Text(if (everyDays == 1) "Every day" else "Every $everyDays days", modifier = Modifier.testTag("every-days"))
                             TextButton(onClick = { everyDays++ }, enabled = everyDays < 30, modifier = Modifier.widthIn(min = 40.dp)) { Text("+") }
                         }
-                        Text("Due again $everyDays days after anyone last did it. Then it goes to the top of everyone's list, marked due today.",
+                        Text("Due again ${if (everyDays == 1) "the day" else "$everyDays days"} after anyone last did it. Then it goes to the top of everyone's list, marked due today.",
                             style = MaterialTheme.typography.labelMedium, color = quiet)
                     }
                 }

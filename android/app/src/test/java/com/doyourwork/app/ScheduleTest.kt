@@ -91,3 +91,34 @@ class ScheduleTest {
         assertEquals(listOf(4), ios.weekdays)
     }
 }
+
+/** Schedules said in plain words when chores are typed or spoken. Kept in step with iOS's `SpokenScheduleTests`. */
+class SpokenScheduleTest {
+    private fun found(text: String) = com.doyourwork.app.engine.ChoreIntake.parse(text).map { c ->
+        listOfNotNull(c.name, c.weekdays?.let { "days ${it.joinToString("/")}" }, c.everyDays?.let { "every $it" }).joinToString(" | ")
+    }
+
+    @Test fun setDays() {
+        assertEquals(listOf("water the plants | days 4"), found("water the plants every Wednesday"))
+        assertEquals(listOf("take out the trash | days 2/5"), found("on Mondays and Thursdays take out the trash"))
+        assertEquals(listOf("mow the lawn | days 1/7"), found("mow the lawn on weekends 25 minutes"))
+        assertEquals(listOf("vacuum | days 2/6"), found("vacuum every mon & fri"))
+        assertEquals(listOf("pack lunches | days 2/3/4/5/6"), found("pack lunches weekdays"))
+    }
+
+    @Test fun intervals() {
+        assertEquals(listOf("change the sheets | every 14"), found("change the sheets every 2 weeks"))
+        assertEquals(listOf("wipe the fridge | every 3"), found("wipe the fridge every three days"))
+        assertEquals(listOf("feed the dog | every 1"), found("feed the dog every morning"))
+        assertEquals(listOf("clean the bathroom | every 7"), found("clean the bathroom weekly"))
+        assertEquals(listOf("dust | every 2"), found("dust every other day"))
+        assertEquals(listOf("clean the oven | every 30"), found("clean the oven once a month"))
+    }
+
+    @Test fun nothingSaid() {
+        assertEquals(listOf("tidy the sun room", "dishes"), found("tidy the sun room, dishes"))
+        assertEquals(listOf("do the dishes", "take out the trash | every 7"), found("We need to do the dishes and take out the trash every week"))
+        val c = com.doyourwork.app.engine.ChoreIntake.parse("walk the dog for 15 minutes every day").first()
+        assertEquals("walk the dog", c.name); assertEquals(15, c.tiers.first()); assertEquals(1, c.everyDays)
+    }
+}

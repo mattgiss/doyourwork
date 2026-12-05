@@ -81,3 +81,39 @@ final class ScheduleTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Chore.self, from: Data(android.utf8)).everyDays, 3)
     }
 }
+
+/// Schedules said in plain words when chores are typed or spoken. Kept in step with Android's `ScheduleTest`.
+final class SpokenScheduleTests: XCTestCase {
+    private func found(_ text: String) -> [String] {
+        ChoreIntake.parse(text).map { c in
+            [c.name, c.weekdays.map { "days \($0.map(String.init).joined(separator: "/"))" }, c.everyDays.map { "every \($0)" }]
+                .compactMap { $0 }.joined(separator: " | ")
+        }
+    }
+
+    func testSetDays() {
+        XCTAssertEqual(found("water the plants every Wednesday"), ["water the plants | days 4"])
+        XCTAssertEqual(found("on Mondays and Thursdays take out the trash"), ["take out the trash | days 2/5"])
+        XCTAssertEqual(found("mow the lawn on weekends 25 minutes"), ["mow the lawn | days 1/7"])
+        XCTAssertEqual(found("vacuum every mon & fri"), ["vacuum | days 2/6"])
+        XCTAssertEqual(found("pack lunches weekdays"), ["pack lunches | days 2/3/4/5/6"])
+    }
+
+    func testIntervals() {
+        XCTAssertEqual(found("change the sheets every 2 weeks"), ["change the sheets | every 14"])
+        XCTAssertEqual(found("wipe the fridge every three days"), ["wipe the fridge | every 3"])
+        XCTAssertEqual(found("feed the dog every morning"), ["feed the dog | every 1"])
+        XCTAssertEqual(found("clean the bathroom weekly"), ["clean the bathroom | every 7"])
+        XCTAssertEqual(found("dust every other day"), ["dust | every 2"])
+        XCTAssertEqual(found("clean the oven once a month"), ["clean the oven | every 30"])
+    }
+
+    func testNothingSaid() {
+        XCTAssertEqual(found("tidy the sun room, dishes"), ["tidy the sun room", "dishes"])
+        XCTAssertEqual(found("We need to do the dishes and take out the trash every week"),
+                       ["do the dishes", "take out the trash | every 7"])
+        // Minutes and a schedule together, in either order.
+        let c = ChoreIntake.parse("walk the dog for 15 minutes every day").first
+        XCTAssertEqual(c?.name, "walk the dog"); XCTAssertEqual(c?.tiers.first, 15); XCTAssertEqual(c?.everyDays, 1)
+    }
+}

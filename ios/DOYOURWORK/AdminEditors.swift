@@ -130,7 +130,7 @@ struct ChoreEditor: View {
         .onAppear {
             name = chore.name; minutes = chore.tiers.first ?? 5
             if let days = chore.weekdays, !days.isEmpty { repeats = .setDays; weekdays = Set(days) }
-            else if let every = chore.everyDays, every > 0 { repeats = .everyFew; everyDays = max(2, every) }
+            else if let every = chore.everyDays, every > 0 { repeats = .everyFew; everyDays = every }
         }
         .presentationDetents([.medium, .large])
     }
@@ -171,9 +171,9 @@ struct ChoreEditor: View {
             Text(weekdays.isEmpty ? "Pick at least one day." : "On those days it goes to the top of everyone's list, marked due today.")
                 .font(.app(.footnote)).foregroundStyle(.secondary)
         case .everyFew:
-            Stepper("Every \(everyDays) days", value: $everyDays, in: 2...30)
+            Stepper(everyDays == 1 ? "Every day" : "Every \(everyDays) days", value: $everyDays, in: 1...30)
                 .accessibilityIdentifier("chore-every")
-            Text("Due again \(everyDays) days after anyone last did it. Then it goes to the top of everyone's list, marked due today.")
+            Text("Due again \(everyDays == 1 ? "the day" : "\(everyDays) days") after anyone last did it. Then it goes to the top of everyone's list, marked due today.")
                 .font(.app(.footnote)).foregroundStyle(.secondary)
         }
     }
