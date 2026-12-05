@@ -19,9 +19,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import com.doyourwork.app.engine.ChoreIntake
+import com.doyourwork.app.engine.Engine
 import com.doyourwork.app.model.Chore
 
 /**
@@ -31,7 +34,7 @@ import com.doyourwork.app.model.Chore
  */
 @Composable
 fun ChoreIntakePanel(existing: List<Chore>, onDone: (List<Chore>) -> Unit) {
-    data class Found(val name: String, val minutes: Int, val on: Boolean = true)
+    data class Found(val name: String, val minutes: Int, val schedule: ChoreIntake.Schedule = ChoreIntake.Schedule(), val on: Boolean = true)
 
     val fb = LocalFeedback.current
     var text by remember { mutableStateOf("") }
@@ -40,17 +43,17 @@ fun ChoreIntakePanel(existing: List<Chore>, onDone: (List<Chore>) -> Unit) {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!reviewing) {
-            Text("List the chores in your home, in your own words. Type them, or tap the mic on the keyboard and say them.",
+            Text("List the chores in your home, in your own words, and how often if they repeat (\"water the plants every Wednesday\"). Type them, or tap the mic on the keyboard and say them.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                 placeholder = { Text("Dishes, take out the trash, feed the dog 5 minutes…") })
             TermButton("Sort into chores", enabled = text.isNotBlank()) {
                 fb.tap()
                 found.clear()
-                found += ChoreIntake.parse(text, existing).map { Found(it.name, it.tiers[0]) }
+                found += ChoreIntake.parse(text, existing).map { Found(it.name, it.tiers[0], ChoreIntake.Schedule(it.weekdays, it.everyDays)) }
                 reviewing = true
             }
-            Text("Sorted on this phone. Nothing you write or say here is sent anywhere by this app.",
+            Text("Your list is turned into chores right here on your phone. Nothing you type or say leaves it.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val chosen = found.filter { it.on && ChoreIntake.tidyName(it.name) != null }
@@ -68,13 +71,20 @@ fun ChoreIntakePanel(existing: List<Chore>, onDone: (List<Chore>) -> Unit) {
                             modifier = Modifier.weight(1f))
                         MinuteStepper(f.minutes, enabled = f.on) { found[i] = f.copy(minutes = it) }
                     }
+                    Engine.scheduleText(ChoreIntake.make("x", 1).copy(weekdays = f.schedule.weekdays, everyDays = f.schedule.everyDays))?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 52.dp).alpha(if (f.on) 1f else 0.4f))
+                    }
                     HorizontalDivider()
                 }
             }
             val n = chosen.size
             TermButton(if (n == 0) "Nothing to add" else "Add $n chore${if (n == 1) "" else "s"}", enabled = n > 0) {
                 val ids = existing.map { it.id }.toMutableSet()
-                onDone(chosen.map { item -> ChoreIntake.make(item.name, item.minutes, ids).also { ids += it.id } })
+                onDone(chosen.map { item ->
+                    ChoreIntake.make(item.name, item.minutes, ids).copy(weekdays = item.schedule.weekdays, everyDays = item.schedule.everyDays)
+                        .also { ids += it.id }
+                })
             }
             OutlinedButton(onClick = { fb.tap(); reviewing = false }, modifier = Modifier.fillMaxWidth()) { Text("Write some more") }
         }

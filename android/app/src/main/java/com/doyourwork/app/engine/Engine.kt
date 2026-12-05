@@ -58,16 +58,17 @@ object Engine {
             .sortedWith(compareByDescending<EnrichedChore> { it.neglectDays }.thenBy { it.currentMinutes })
 
     /**
-     * Top a selection up to [cap] minutes: same category as something already picked first,
-     * then most neglected, then longest. Returns picked ids followed by the added ones.
+     * Top a selection up to [cap] minutes: chores in [due] first, then same category as something
+     * already picked, then most neglected, then longest. Returns picked ids followed by the added ones.
      */
-    fun suggestFill(pickedIds: List<String>, pool: List<EnrichedChore>, cap: Int = DAILY_MINUTES): List<String> {
+    fun suggestFill(pickedIds: List<String>, pool: List<EnrichedChore>, cap: Int = DAILY_MINUTES, due: Set<String> = emptySet()): List<String> {
         val result = pickedIds.toMutableList()
         val picked = pool.filter { it.id in pickedIds }
         val cats = picked.map { it.cat }.toSet()
         var total = picked.sumOf { it.currentMinutes }
         val candidates = pool.filter { it.id !in pickedIds }.sortedWith(
-            compareByDescending<EnrichedChore> { if (it.cat in cats) 1 else 0 }
+            compareByDescending<EnrichedChore> { if (it.id in due) 1 else 0 }
+                .thenByDescending { if (it.cat in cats) 1 else 0 }
                 .thenByDescending { it.neglectDays }
                 .thenByDescending { it.currentMinutes }
         )
@@ -90,6 +91,56 @@ object Engine {
         val minUnpicked = pool.filter { it.id !in ids }.minOfOrNull { it.currentMinutes } ?: Int.MAX_VALUE
         val canAddMore = minUnpicked <= remaining
         return total >= FULL_DAY_MINUTES || !canAddMore
+    }
+
+    // ─── Schedules ──────────────────────────────────────────────────────────
+
+    /**
+     * Whether a chore with a schedule is due on [day]: one of its weekdays, or its `everyDays` have
+     * gone by since anyone in the family last did it (never done counts as due). Not due once
+     * someone has done it that day (a turned-down try doesn't count). A chore without a schedule is
+     * never due: it's picked the way it always was. Same rule as iOS.
+     */
+    fun isDue(chore: Chore, day: LocalDate, logs: List<ChoreLog>, zone: ZoneId): Boolean {
+        val done = logs.asSequence().filter { it.choreId == chore.id && it.status != Status.REJECTED }
+            .map { dayOf(it.timestamp, zone) }.filter { !it.isAfter(day) }.maxOrNull()
+        if (done == day) return false
+        val days = chore.weekdays.orEmpty()
+        // java.time counts Monday 1 to Sunday 7; the schedule counts Sunday 1 to Saturday 7.
+        if (days.isNotEmpty()) return day.dayOfWeek.value % 7 + 1 in days
+        val every = chore.everyDays ?: return false
+        if (every <= 0) return false
+        return done == null || !day.isBefore(done.plusDays(every.toLong()))
+    }
+
+    /** The ids of the chores due on [day]. */
+    fun dueIds(pool: List<Chore>, day: LocalDate, logs: List<ChoreLog>, zone: ZoneId): Set<String> =
+        pool.filter { isDue(it, day, logs, zone) }.map { it.id }.toSet()
+
+    /** The chores that come due tomorrow, for a look ahead: ones already due today are left out. */
+    fun dueTomorrow(pool: List<Chore>, logs: List<ChoreLog>, now: Long, zone: ZoneId): List<Chore> {
+        val today = dayOf(now, zone)
+        val dueToday = dueIds(pool, today, logs, zone)
+        return pool.filter { it.id !in dueToday && isDue(it, today.plusDays(1), logs, zone) }
+    }
+
+    /** The picker list with the chores due today moved to the top, each part keeping its order. */
+    fun dueFirst(pool: List<EnrichedChore>, due: Set<String>): List<EnrichedChore> =
+        pool.filter { it.id in due } + pool.filter { it.id !in due }
+
+    private val dayNames = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+
+    /** How a schedule reads: "Every Wednesday", "Mondays and Thursdays", "Every 3 days". Null for none. */
+    fun scheduleText(chore: Chore): String? {
+        val days = chore.weekdays.orEmpty().filter { it in 1..7 }.distinct().sorted()
+        if (days.isNotEmpty()) {
+            if (days.size == 7) return "Every day"
+            if (days.size == 1) return "Every ${dayNames[days[0] - 1]}"
+            val plural = days.map { dayNames[it - 1] + "s" }
+            return plural.dropLast(1).joinToString(", ") + " and " + plural.last()
+        }
+        val every = chore.everyDays?.takeIf { it > 0 } ?: return null
+        return when (every) { 1 -> "Every day"; 7 -> "Every week"; else -> "Every $every days" }
     }
 
     // ─── XP / rank / streak ─────────────────────────────────────────────────

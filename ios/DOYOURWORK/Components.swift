@@ -66,6 +66,23 @@ struct SectionLabel: View {
     }
 }
 
+/// The chores that come due tomorrow, under the day's list: a look ahead, nothing to tap. Nothing
+/// shows when there are none. As on Android (`TomorrowStrip`).
+struct TomorrowStrip: View {
+    let chores: [Chore]
+    var body: some View {
+        if !chores.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionLabel("Coming up tomorrow")
+                Text(chores.map(\.name).joined(separator: ", ")).font(.app(.callout)).foregroundStyle(Color.appText)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 12)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("tomorrow")
+        }
+    }
+}
+
 /// One chore, as a rounded tile in a grid two across. Picking: a tile lights up when picked. On a
 /// card: an unchecked tile is lit, and checking it off drops it to the surface colour, struck
 /// through; after it's sent, it shows the admin's verdict.
@@ -87,6 +104,8 @@ struct ChoreTile: View {
     var minHeight: CGFloat = 70
     /// Off where Yes and No sit in the tile's corner instead of the word (it's still read out).
     var showsVerdict = true
+    /// On a schedule and due today: said under the name, beside the minutes.
+    var due = false
     var onToggle: (() -> Void)? = nil
 
     var body: some View {
@@ -106,7 +125,7 @@ struct ChoreTile: View {
             Spacer(minLength: 0)
             HStack(spacing: 6) {
                 if let verdict { if showsVerdict { Text(verdict.0).font(.app(.footnote)).fontWeight(.bold).foregroundStyle(lit ? palette.ink : verdict.1) } }
-                else { Text("\(minutes) min").font(.app(.footnote)).fontWeight(.semibold).foregroundStyle(lit ? palette.ink.opacity(0.85) : Color.done) }
+                else { Text(due ? "\(minutes) min · due today" : "\(minutes) min").lineLimit(1).minimumScaleFactor(0.8).font(.app(.footnote)).fontWeight(.semibold).foregroundStyle(lit ? palette.ink.opacity(0.85) : Color.done) }
                 Spacer(minLength: 0)
                 if escalLevel > 0 { Text(escalLevel == 1 ? "!" : "!!").font(.app(.callout)).fontWeight(.black).foregroundStyle(lit ? palette.ink : (escalLevel == 1 ? Theme.warn : Theme.bad)) }
                 if !picking && status == nil { Image(systemName: checked ? "checkmark.circle.fill" : "circle").foregroundStyle(ink) }
@@ -120,7 +139,7 @@ struct ChoreTile: View {
         .onTapGesture { if status == nil { onToggle?() } }
         .animation(.easeOut(duration: 0.2), value: checked)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(verdict.map { "\(name), \($0.0)" } ?? name)
+        .accessibilityLabel(verdict.map { "\(name), \($0.0)" } ?? (due ? "\(name), due today" : name))
         .accessibilityAddTraits(status == nil && onToggle != nil ? .isButton : [])
         .accessibilityValue(status == nil ? (checked ? "checked" : "not checked") : "")
     }

@@ -21,7 +21,9 @@ public enum ChoreIntake {
         var out: [Chore] = []
         for found in split(text) where out.count < maxChoresPerPass {
             guard names.insert(key(found.name)).inserted else { continue }
-            let chore = make(name: found.name, minutes: found.minutes ?? guessMinutes(found.name), takenIds: ids)
+            var chore = make(name: found.name, minutes: found.minutes ?? guessMinutes(found.name), takenIds: ids)
+            chore.weekdays = found.schedule.weekdays
+            chore.everyDays = found.schedule.everyDays
             ids.insert(chore.id)
             out.append(chore)
         }
@@ -53,21 +55,38 @@ public enum ChoreIntake {
         return name.contains(where: \.isLetter) ? name : nil
     }
 
-    /// The pieces of `text` that read as chores, in order, with any time that was mentioned.
-    public static func split(_ text: String) -> [(name: String, minutes: Int?)] {
-        var out: [(name: String, minutes: Int?)] = []
+    /// How often a chore was said to come round: on set days of the week, or every so many days.
+    /// Both nil when nothing was said. Fits `Chore.weekdays` and `Chore.everyDays`.
+    public struct Schedule: Equatable, Sendable {
+        public var weekdays: [Int]?
+        public var everyDays: Int?
+        public init(weekdays: [Int]? = nil, everyDays: Int? = nil) { self.weekdays = weekdays; self.everyDays = everyDays }
+    }
+
+    /// The pieces of `text` that read as chores, in order, with any time and schedule that was mentioned.
+    public static func split(_ text: String) -> [(name: String, minutes: Int?, schedule: Schedule)] {
+        var out: [(name: String, minutes: Int?, schedule: Schedule)] = []
         let separators: Set<Character> = ["\n", "\r", ",", ";", ".", "!", "?", "•", "·", "\t", ":"]
         // Phones type a curly apostrophe; the word lists below use the plain one.
         let plain = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
         for piece in plain.split(whereSeparator: { separators.contains($0) }) {
             let words = piece.split(whereSeparator: \.isWhitespace).map(trimmed).filter { !$0.isEmpty }
+            // A schedule said on its own ahead of a chore ("on mondays and thursdays take out the
+            // trash") goes with the chore that follows it.
+            var ahead = Schedule()
             for fragment in fragments(words) {
                 var words = fragment
                 let minutes = takeMinutes(&words)
+                var schedule = takeSchedule(&words)
                 stripEnds(&words)
                 guard let name = tidyName(words.joined(separator: " ")), name.count >= 3, !fillers.contains(name),
-                      let last = words.last, !danglers.contains(last) else { continue }
-                out.append((name, minutes))
+                      let last = words.last, !danglers.contains(last) else {
+                    if schedule != Schedule() { ahead = schedule }
+                    continue
+                }
+                if schedule == Schedule() { schedule = ahead }
+                ahead = Schedule()
+                out.append((name, minutes, schedule))
             }
         }
         return out
@@ -159,6 +178,89 @@ public enum ChoreIntake {
         }
         words.removeSubrange(hit.range)
         return min(max(hit.minutes, minuteRange.lowerBound), minuteRange.upperBound)
+    }
+
+    // MARK: Schedules
+
+    /// Day names, 1 Sunday to 7 Saturday as `Calendar` counts them. Short forms ("wed") only count
+    /// after "every", "on" or "each", or in a run of days, so "sun room" stays a room.
+    private static let dayNames: [String: Int] = [
+        "sunday": 1, "sundays": 1, "monday": 2, "mondays": 2, "tuesday": 3, "tuesdays": 3, "wednesday": 4, "wednesdays": 4,
+        "thursday": 5, "thursdays": 5, "friday": 6, "fridays": 6, "saturday": 7, "saturdays": 7,
+    ]
+    private static let shortDays: [String: Int] = [
+        "sun": 1, "mon": 2, "tue": 3, "tues": 3, "wed": 4, "thu": 5, "thur": 5, "thurs": 5, "fri": 6, "sat": 7,
+    ]
+    /// Words that stand for several days at once.
+    private static let dayGroups: [String: [Int]] = [
+        "weekday": [2, 3, 4, 5, 6], "weekdays": [2, 3, 4, 5, 6], "weekend": [1, 7], "weekends": [1, 7],
+    ]
+    private static let dayLeadIns: Set<String> = ["every", "on", "each"]
+
+    /// How often, said in so many words, as days. Longer phrases first.
+    private static let intervals: [([String], Int)] = [
+        ("every single day", 1), ("every other day", 2), ("every other week", 14), ("every couple of days", 2),
+        ("every couple days", 2), ("every few days", 3), ("once a day", 1), ("once a week", 7), ("once a month", 30),
+        ("every day", 1), ("each day", 1), ("every morning", 1), ("every night", 1), ("every evening", 1),
+        ("each morning", 1), ("each night", 1), ("every week", 7), ("each week", 7), ("every month", 30),
+        ("daily", 1), ("nightly", 1), ("weekly", 7), ("biweekly", 14), ("fortnightly", 14), ("monthly", 30),
+    ].map { ($0.0.split(separator: " ").map(String.init), $0.1) }.sorted { $0.0.count > $1.0.count }
+
+    /// Finds "every wednesday", "on mondays and thursdays", "weekends", "every 3 days", "weekly" in
+    /// `words`, removes it, and returns it. Set days win over an interval if both were said.
+    private static func takeSchedule(_ words: inout [String]) -> Schedule {
+        var schedule = Schedule()
+        if let days = takeDays(&words) { schedule.weekdays = days }
+        if let every = takeInterval(&words), schedule.weekdays == nil { schedule.everyDays = every }
+        return schedule
+    }
+
+    private static func day(_ word: String, afterLeadIn: Bool) -> [Int]? {
+        if let d = dayNames[word] { return [d] }
+        if let g = dayGroups[word] { return g }
+        if afterLeadIn, let d = shortDays[word] { return [d] }
+        return nil
+    }
+
+    private static func takeDays(_ words: inout [String]) -> [Int]? {
+        for i in words.indices {
+            let lead = i > 0 && dayLeadIns.contains(words[i - 1])
+            guard let first = day(words[i], afterLeadIn: lead) else { continue }
+            var days = Set(first), end = i + 1
+            // A run: "mondays and thursdays", "mon, wed & fri" (commas are already gone).
+            var j = i + 1
+            while j < words.count {
+                if ["and", "&", "or", "plus"].contains(words[j]) { j += 1; continue }
+                guard let more = day(words[j], afterLeadIn: true) else { break }
+                days.formUnion(more); j += 1; end = j
+            }
+            var start = i
+            if start > 0, dayLeadIns.contains(words[start - 1]) { start -= 1 }
+            if start > 0, words[start - 1] == "on", words[start] == "every" { start -= 1 }
+            words.removeSubrange(start..<end)
+            return days.sorted()
+        }
+        return nil
+    }
+
+    private static func takeInterval(_ words: inout [String]) -> Int? {
+        // "every 3 days", "every two weeks"
+        for i in words.indices where words[i] == "every" || words[i] == "each" {
+            guard i + 2 < words.count, let n = Int(words[i + 1]) ?? numberWords[words[i + 1]], n > 0 else { continue }
+            let unit = words[i + 2]
+            let days = ["day", "days"].contains(unit) ? n : ["week", "weeks"].contains(unit) ? n * 7 : nil
+            guard let days else { continue }
+            words.removeSubrange(i..<i + 3)
+            return min(days, 30)
+        }
+        for (phrase, days) in intervals {
+            guard words.count > phrase.count else { continue }
+            for i in 0...(words.count - phrase.count) where Array(words[i..<i + phrase.count]) == phrase {
+                words.removeSubrange(i..<i + phrase.count)
+                return days
+            }
+        }
+        return nil
     }
 
     // MARK: Trimming

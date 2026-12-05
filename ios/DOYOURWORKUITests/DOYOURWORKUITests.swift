@@ -824,6 +824,62 @@ final class DOYOURWORKUITests: XCTestCase {
         unlockAdmin(in: app, code: "1357")
     }
 
+    /// A chore on a schedule: set in its editor, it goes to the top of the picker marked "due today"
+    /// on its day, "Suggest a card" puts it in, and one due tomorrow is listed under the chores.
+    func testAChoreOnAScheduleIsDueOnItsDay() {
+        let app = launch(["-resetData", "-demoFamily"])
+        unlockAdmin(in: app)
+        adminSection("Chores", in: app)
+        tapOnceThere(app.buttons["add-chores"])
+        // The fish every 3 days, said in the list itself: never fed, so due today.
+        type("feed the fish 2 minutes every 3 days, water the plants", into: app.textViews["chore-text"])
+        app.buttons["Sort into chores"].tap()
+        let addTwo = app.buttons["Add 2 chores"]
+        XCTAssertTrue(addTwo.waitForExistence(timeout: wait))
+        XCTAssertTrue(app.staticTexts["Every 3 days"].exists, "the review says how often it was said to come round")
+        screenshot("39-intake-schedule", of: app)
+        addTwo.tap()
+        let save = app.buttons["Save"]
+        XCTAssertTrue(app.staticTexts["Every 3 days"].waitForExistence(timeout: wait), "the list says how often it comes round")
+
+        // Its editor opens on that schedule.
+        let editFish = app.buttons["Edit feed the fish"]
+        reveal(editFish, in: app)
+        editFish.tap()
+        XCTAssertTrue(app.steppers["chore-every"].waitForExistence(timeout: wait))
+        XCTAssertEqual(app.steppers["chore-every"].label, "Every 3 days")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: wait))
+
+        // The plants on tomorrow's day of the week.
+        let tomorrow = Calendar.current.component(.weekday, from: Date().addingTimeInterval(86_400))
+        let editPlants = app.buttons["Edit water the plants"]
+        reveal(editPlants, in: app)
+        editPlants.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: wait))
+        app.buttons["Set days"].tap()
+        XCTAssertFalse(save.isEnabled, "set days needs a day")
+        app.buttons["weekday-\(tomorrow)"].tap()
+        XCTAssertTrue(save.isEnabled)
+        screenshot("40-chore-schedule", of: app)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: wait))
+
+        open("riley", in: app)
+        let fish = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'feed the fish, due today'")).firstMatch
+        XCTAssertTrue(fish.waitForExistence(timeout: wait), "the fish is marked due today")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'water the plants, due today'")).firstMatch.exists,
+                       "the plants aren't due till tomorrow")
+        let ahead = app.descendants(matching: .any)["tomorrow"]
+        reveal(ahead, in: app)
+        XCTAssertTrue(ahead.label.contains("water the plants"), "tomorrow's chores are listed: \(ahead.label)")
+        XCTAssertFalse(ahead.label.contains("feed the fish"))
+        reveal(fish, in: app)
+        tapOnceThere(app.buttons["Suggest a card"])
+        XCTAssertTrue(until(wait) { fish.value as? String == "checked" }, "a suggested card starts with what's due")
+        screenshot("41-picker-due-today", of: app)
+    }
+
     /// Everything the app holds can be wiped from inside it.
     func testEraseEverythingStartsOver() throws {
         let app = launch(["-resetData", "-demoData"])
@@ -1277,7 +1333,18 @@ final class DOYOURWORKUITests: XCTestCase {
     private func phonesSection(in app: XCUIApplication) {
         unlockAdmin(in: app)
         adminSection("Phones", in: app)
-        reveal(app.buttons["Add a phone"], in: app)
+        let add = app.buttons["Add a phone"]
+        reveal(add, in: app)
+        // "Add a phone" can stop half under the floating tab bar, where a tap lands on the Feed
+        // tab instead (seen on the iPhone 17 Pro runner). Nudge it up clear of the bar.
+        let bar = app.buttons["page-feed"]
+        for _ in 0..<4 {
+            guard let button = try? add.snapshot().frame, let tab = try? bar.snapshot().frame,
+                  tab.minY > app.frame.midY, button.maxX > tab.minX, button.minX < tab.maxX,
+                  button.maxY > tab.minY - 12 else { break }
+            nudgeUp(app)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
     }
 
     private func label(startingWith text: String, in app: XCUIApplication) -> XCUIElement {
