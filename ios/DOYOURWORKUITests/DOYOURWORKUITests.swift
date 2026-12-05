@@ -819,7 +819,7 @@ final class DOYOURWORKUITests: XCTestCase {
 
         // Add a chore in plain words, then find it on the list.
         adminSection("Chores", in: app)
-        tapOnceThere(app.buttons["add-chores"])
+        tap(app.buttons["add-chores"], until: app.textViews["chore-text"])
         type("feed the fish 2 minutes, make bed", into: app.textViews["chore-text"])
         app.buttons["Sort into chores"].tap()
         let addOne = app.buttons["Add 1 chore"]
@@ -1168,7 +1168,7 @@ final class DOYOURWORKUITests: XCTestCase {
         // 5. A household's own chores, said in a sentence and sorted into a list.
         unlockAdmin(in: app)
         adminSection("Chores", in: app)
-        tapOnceThere(app.buttons["add-chores"])
+        tap(app.buttons["add-chores"], until: app.textViews["chore-text"])
         type("Wash the car, walk the dog for 15 minutes, feed the fish and tidy the playroom. Clean out the fridge", into: app.textViews["chore-text"])
         app.buttons["Sort into chores"].tap()
         XCTAssertTrue(app.buttons["Add 5 chores"].waitForExistence(timeout: wait))
