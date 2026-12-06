@@ -22,6 +22,8 @@ enum RelayVault {
     static func client() -> RelayClient? {
         migrate()
         guard let raw = read("keys"), raw.count == 48, let keys = try? FamilyKeys(household: raw.prefix(16), familyKey: raw.suffix(32)) else { return nil }
+        // Phones linked before 1.9 have no copy for the notification extension yet.
+        if PushKeychain.load(account: pushAccount) != keys { PushKeychain.save(keys, account: pushAccount) }
         return client(keys)
     }
 
@@ -33,10 +35,17 @@ enum RelayVault {
 
     static let memory = MemoryRelay()
 
-    static func save(_ keys: FamilyKeys) { write("keys", keys.household + keys.familyKey) }
+    static func save(_ keys: FamilyKeys) {
+        write("keys", keys.household + keys.familyKey)
+        PushKeychain.save(keys, account: pushAccount)
+    }
+
+    /// The copy the notification extension reads, to open pushes (`PushCenter.swift`).
+    static var pushAccount: String { account("keys") }
 
     static func clear() {
         delete("keys"); delete("session")
+        PushKeychain.clear(account: pushAccount)
         // And any left under the old name, so they can't be moved back later.
         for name in ["keys", "session"] {
             var q = query(name); q[kSecAttrService as String] = legacyService
@@ -163,12 +172,14 @@ extension AppStore {
         relay = nil
         transport += 1
         syncStatus = "local"
+        PushCenter.shared.linkChanged(self)
     }
 
     private func switchTransport(to client: RelayClient) {
         relay = client
         transport += 1
         objectWillChange.send()
+        PushCenter.shared.linkChanged(self)
     }
 
     #if DEBUG

@@ -129,6 +129,8 @@ class Relay(
     internal data class LogPayload(
         val id: String, val playerId: String, val playerName: String, val choreId: String, val choreName: String,
         val points: Int, val minutes: Int? = null, val status: String, /** Epoch millis. */ val timestamp: Long,
+        /** Only there when true, so older versions see the record they always did (they skip keys they don't know). */
+        val choreOfDay: Boolean? = null,
     )
 
     @Serializable
@@ -138,7 +140,8 @@ class Relay(
     )
 
     private fun sealLog(log: ChoreLog, rowId: String): Record {
-        val p = LogPayload(rowId, log.playerId, log.playerName, log.choreId, log.choreName, log.points, log.minutes, log.status, log.timestamp)
+        val p = LogPayload(rowId, log.playerId, log.playerName, log.choreId, log.choreName, log.points, log.minutes, log.status, log.timestamp,
+            choreOfDay = if (log.choreOfDay) true else null)
         return Record(household, "log", rowId, keys.seal(json.encodeToString(p).toByteArray(), "log", rowId), now())
     }
 
@@ -146,7 +149,7 @@ class Relay(
     override fun insert(log: ChoreLog): RemoteLog {
         val rowId = log.remoteId ?: log.id
         rest("POST", "records?on_conflict=household_id,kind,row_id", json.encodeToString(listOf(sealLog(log, rowId))), "resolution=merge-duplicates,return=minimal")
-        return RemoteLog(rowId, log.playerId, log.playerName, log.choreId, log.choreName, log.points, log.status, log.timestamp, log.minutes)
+        return RemoteLog(rowId, log.playerId, log.playerName, log.choreId, log.choreName, log.points, log.status, log.timestamp, log.minutes, log.choreOfDay)
     }
 
     override fun updateStatus(log: ChoreLog): Boolean {
@@ -162,7 +165,7 @@ class Relay(
         val logs = pull("log").mapNotNull { r ->
             val p = try { json.decodeFromString<LogPayload>(String(keys.open(r.ciphertext, "log", r.rowId), Charsets.UTF_8)) } catch (e: Exception) { null }
             if (p == null || p.id != r.rowId) { bad++; null }
-            else RemoteLog(r.rowId, p.playerId, p.playerName, p.choreId, p.choreName, p.points, p.status, p.timestamp, p.minutes)
+            else RemoteLog(r.rowId, p.playerId, p.playerName, p.choreId, p.choreName, p.points, p.status, p.timestamp, p.minutes, p.choreOfDay == true)
         }
         unreadable = bad
         return logs
@@ -202,14 +205,38 @@ class Relay(
         }
     }
 
+    // ─── Push (docs/design/approval-push.md) ────────────────────────────────
+
+    @Serializable private data class PushTokenArgs(
+        @SerialName("p_household") val household: String, @SerialName("p_platform") val platform: String,
+        @SerialName("p_token") val token: String?, @SerialName("p_sandbox") val sandbox: Boolean, @SerialName("p_tags") val tags: List<String>,
+    )
+
+    /** This phone's push token and who it's for ([Push.tags]), or a null token to stop pushes here. */
+    fun setPushToken(platform: String, token: String?, sandbox: Boolean, tags: List<String>) {
+        rest("POST", "rpc/set_push_token", Json.encodeToString(PushTokenArgs.serializer(), PushTokenArgs(household, platform, token, sandbox, tags)),
+            "return=minimal")
+    }
+
+    @Serializable private data class PushBody(val household: String, val tags: List<String>, val sealed: String, val kind: String, val thread: String? = null)
+
+    /** Seals [message] with the family key and asks the server to pass it to the family's other phones with any of [tags]. */
+    fun push(message: PushMessage, tags: List<String>, thread: String? = null) {
+        val body = PushBody(household, tags, Push.seal(message, keys), if (message.isAlert) "alert" else "badge", thread)
+        authed("POST", "/functions/v1/push", json.encodeToString(PushBody.serializer(), body), null)
+    }
+
     private fun rpc(name: String, args: Map<String, String>): String =
         rest("POST", "rpc/$name", json.encodeToString(args), "return=representation")
 
     /** Signs in if needed, and on a 401 refreshes the session once and tries again. */
-    private fun rest(method: String, path: String, body: String? = null, prefer: String? = null): String {
+    private fun rest(method: String, path: String, body: String? = null, prefer: String? = null): String =
+        authed(method, "/rest/v1/$path", body, prefer)
+
+    private fun authed(method: String, path: String, body: String?, prefer: String?): String {
         var s = session()
         repeat(2) { attempt ->
-            val (code, text) = send(method, "/rest/v1/$path", body, s.accessToken, prefer)
+            val (code, text) = send(method, path, body, s.accessToken, prefer)
             if (code in 200..299) return text.ifBlank { "[]" }
             if (code == 401 && attempt == 0) s = refresh(s) else throw HttpStatusException(code, text)
         }

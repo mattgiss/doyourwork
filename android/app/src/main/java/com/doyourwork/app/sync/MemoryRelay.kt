@@ -37,6 +37,12 @@ class MemoryRelay : RelayHttp {
     private val tokens = HashMap<String, Token>()
     val records = sortedMapOf<String, Rec>()
     var expireNextToken = false
+    /** Push tokens, as household → user id → (token, tags). Like supabase/doyourwork/002_push.sql. */
+    private val pushTokens = HashMap<String, HashMap<String, Pair<String, List<String>>>>()
+    /** What the `push` function was asked to deliver: to which tokens, sealed, and as an alert or not. */
+    data class Delivery(val tokens: List<String>, val sealed: String, val alert: Boolean)
+    private val deliveries = mutableListOf<Delivery>()
+    @Synchronized fun takeDeliveries(): List<Delivery> = deliveries.toList().also { deliveries.clear() }
 
     private fun session(uid: String): Pair<Int, String> {
         val at = UUID.randomUUID().toString(); val rt = UUID.randomUUID().toString()
@@ -82,6 +88,20 @@ class MemoryRelay : RelayHttp {
             "POST" to "/rest/v1/rpc/remove_device" -> { val h = arg("p_household"); if (!member(h)) 403 to "{}" else { devices[h]!!.remove(arg("p_user")); 204 to "" } }
             "POST" to "/rest/v1/rpc/delete_household" -> {
                 val h = arg("p_household"); if (!member(h)) 403 to "{}" else { devices.remove(h); records.keys.removeIf { it.startsWith("$h|") }; 204 to "" }
+            }
+            "POST" to "/rest/v1/rpc/set_push_token" -> {
+                val o = b!!.jsonObject; val h = arg("p_household"); if (!member(h)) return 403 to "{}"
+                val token = o["p_token"]?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.jsonPrimitive?.content
+                if (token != null) pushTokens.getOrPut(h) { HashMap() }[uid] = token to o["p_tags"]!!.jsonArray.map { it.jsonPrimitive.content }
+                else pushTokens[h]?.remove(uid)
+                204 to ""
+            }
+            "POST" to "/functions/v1/push" -> {
+                val o = b!!.jsonObject; val h = arg("household"); if (!member(h)) return 403 to "{}"
+                val tags = o["tags"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet()
+                val to = pushTokens[h].orEmpty().filter { (u, t) -> u != uid && devices[h]?.containsKey(u) == true && t.second.any(tags::contains) }
+                deliveries += Delivery(to.values.map { it.first }.sorted(), arg("sealed"), arg("kind") == "alert")
+                200 to """{"sent":${to.size}}"""
             }
             "GET" to "/rest/v1/household_devices" -> {
                 val h = eq("household_id")!!; if (!member(h)) 200 to "[]"

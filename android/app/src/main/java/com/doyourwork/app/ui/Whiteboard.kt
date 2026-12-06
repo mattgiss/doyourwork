@@ -311,6 +311,9 @@ fun ChoreTile(
     actions: (@Composable RowScope.() -> Unit)? = null,
     /** On a schedule and due today: said beside the minutes. */
     due: Boolean = false,
+    /** Today's chore of the day: starred under the name, and "double points" beside the minutes
+     *  (in place of "due today", which is still read out). */
+    choreOfDay: Boolean = false,
     onToggle: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
@@ -328,19 +331,27 @@ fun ChoreTile(
     val quiet = if (lit) palette.ink.copy(alpha = 0.85f) else Done
     val action = if (onToggle != null && status == null) {
         Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-    } else Modifier.semantics(mergeDescendants = true) { contentDescription = "$name, ${verdict?.first ?: "${minutes} minutes"}${if (due && verdict == null) ", due today" else ""}" }
+    } else Modifier.semantics(mergeDescendants = true) {
+        contentDescription = "$name, ${verdict?.first ?: "${minutes} minutes"}${if (due && verdict == null) ", due today" else ""}" +
+            if (choreOfDay && verdict == null) ", chore of the day, double points" else ""
+    }
     Column(
         (if (lit) modifier.clip(TileShape).background(palette.stops[0]) else modifier.panel(TileShape).clip(TileShape)).then(action)
             .alpha(if (faded) 0.45f else 1f).height(height).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            color = if (lit || picking || status == "rejected") ink else Done, textDecoration = if (struck) TextDecoration.LineThrough else null)
+        Column {
+            // The chore of the day keeps its name to one line, so the star fits in the same tile.
+            Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = if (choreOfDay) 1 else 2, overflow = TextOverflow.Ellipsis,
+                color = if (lit || picking || status == "rejected") ink else Done, textDecoration = if (struck) TextDecoration.LineThrough else null)
+            if (choreOfDay) Text("\u2605 Chore of the day", color = ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (actions != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = actions)
             else if (verdict != null) Text(verdict.first, color = verdict.second ?: quiet, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f))
-            else Text(if (due) "${minutes}m · due today" else "${minutes}m", color = quiet, style = MaterialTheme.typography.labelLarge,
+            else Text(if (choreOfDay) "${minutes}m · double points" else if (due) "${minutes}m · due today" else "${minutes}m", color = quiet, style = MaterialTheme.typography.labelLarge,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (badge.isNotEmpty()) Text(badge, fontWeight = FontWeight.Black, color = if (lit) palette.ink else if (escalLevel == 1) Warn else Bad)
         }

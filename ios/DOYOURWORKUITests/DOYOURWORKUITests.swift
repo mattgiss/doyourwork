@@ -828,7 +828,8 @@ final class DOYOURWORKUITests: XCTestCase {
     }
 
     /// A chore on a schedule: set in its editor, it goes to the top of the picker marked "due today"
-    /// on its day, "Suggest a card" puts it in, and one due tomorrow is listed under the chores.
+    /// on its day (and, the only one due, starred as the chore of the day), "Suggest a card" puts it
+    /// in, and one due tomorrow is listed under the chores.
     func testAChoreOnAScheduleIsDueOnItsDay() {
         let app = launch(["-resetData", "-demoFamily"])
         unlockAdmin(in: app)
@@ -869,8 +870,9 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(save.waitForNonExistence(timeout: wait))
 
         open("riley", in: app)
-        let fish = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'feed the fish, due today'")).firstMatch
-        XCTAssertTrue(fish.waitForExistence(timeout: wait), "the fish is marked due today")
+        // The only chore due today, so it's also the chore of the day: starred, worth double.
+        let fish = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'feed the fish, due today, chore of the day, double points'")).firstMatch
+        XCTAssertTrue(fish.waitForExistence(timeout: wait), "the fish is marked due today, and is the chore of the day")
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'water the plants, due today'")).firstMatch.exists,
                        "the plants aren't due till tomorrow")
         let ahead = app.descendants(matching: .any)["tomorrow"]

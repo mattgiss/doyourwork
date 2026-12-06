@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct DOYOURWORKApp: App {
+    /// Apple's push callbacks (`PushCenter.swift`).
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store: AppStore
     @StateObject private var feedback: Feedback
     /// Admin's lock, for the whole app (`AdminGate`). Up here, so redrawing for a new theme keeps it.
@@ -42,11 +44,15 @@ struct DOYOURWORKApp: App {
                 .sheet(isPresented: $themes.picking) { ThemePicker().font(.app(.body)) }
                 // The home and lock screen widgets read what the app last wrote (WidgetBridge).
                 .task { WidgetBridge.shared.start(store) }
+                // Notifications between the family's phones, and the app icon's count.
+                .task { PushCenter.shared.start(store) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .inactive { WidgetBridge.shared.write(store) }
             // Put away, admin locks: whoever picks the phone up next has to unlock it again.
             if phase == .background { gate.lock() }
+            // Back to the front: catch up, in case a push came while iOS kept the app asleep.
+            if phase == .active { store.requestSync(); PushCenter.shared.updateBadge() }
         }
     }
 }

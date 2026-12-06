@@ -70,6 +70,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Chores on a schedule that are due today and nobody has done yet. */
     fun dueToday(logs: List<ChoreLog>): Set<String> = Engine.dueIds(store.pool, today(), logs, zone)
 
+    /** Today's chore of the day: double points to whoever does it. The same on every phone. */
+    fun choreOfTheDay(logs: List<ChoreLog>): String? = Engine.choreOfTheDay(store.pool, today(), logs, zone)
+
     /** Chores on a schedule that come due tomorrow (not counting ones already due today). */
     fun dueTomorrow(logs: List<ChoreLog>): List<Chore> = Engine.dueTomorrow(store.pool, logs, now(), zone)
 
@@ -131,21 +134,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val lost = takenByOthers(player.id, store.logs.value)
         val keep = card.choreIds.indices.filter { card.choreIds[it] !in lost }
         if (keep.isEmpty() || !keep.all { card.checked[it] }) return
-        store.addLogs(keep.mapNotNull { newLog(player, card.choreIds[it], card.minutes[it]) })
+        val sent = keep.mapNotNull { newLog(player, card.choreIds[it], card.minutes[it]) }
+        store.addLogs(sent)
         store.saveCard(player.id, card.copy(choreIds = keep.map { card.choreIds[it] }, minutes = keep.map { card.minutes[it] },
             checked = keep.map { true }, escal = keep.map { card.escal.getOrElse(it) { 0 } }, submitted = true))
         requestSync()
+        pushes.submitted(player, sent)
     }
 
     /** Bonus round: extra chores logged straight away, no minute cap, normal points. */
     fun logBonus(player: Player, chosen: List<EnrichedChore>) {
-        store.addLogs(chosen.mapNotNull { newLog(player, it.id, it.currentMinutes) })
+        val sent = chosen.mapNotNull { newLog(player, it.id, it.currentMinutes) }
+        store.addLogs(sent)
         requestSync()
+        pushes.submitted(player, sent)
     }
 
+    /**
+     * The chore of the day is worth double. ([ChoreLog.parentPick] doubled points once too; it's
+     * never set any more, and the two never add up to more than double.)
+     */
     private fun newLog(player: Player, choreId: String, minutes: Int): ChoreLog? {
         val c = store.poolById[choreId] ?: return null
-        return ChoreLog(UUID.randomUUID().toString(), null, player.id, player.name, c.id, c.name, c.pts, minutes, Status.PENDING, now())
+        val special = choreOfTheDay(store.logs.value) == c.id
+        return ChoreLog(UUID.randomUUID().toString(), null, player.id, player.name, c.id, c.name, Engine.logPoints(c, special), minutes,
+            Status.PENDING, now(), choreOfDay = special)
     }
 
     // ─── Dares ──────────────────────────────────────────────────────────────
@@ -251,6 +264,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var relay: Relay? = vault.loadKeys()?.let { Relay(it, vault.sessions, relayConfig(), http = relayHttp()) }
     /** True once this phone syncs through the encrypted relay with the family's other phones. */
     val relayLinked = MutableStateFlow(relay != null)
+    /** Notifications between the family's phones (PushCenter.kt). After [relay], which it reads. */
+    private val pushes = PushCenter(app, store, { relay }, viewModelScope)
 
     init {
         // Before one app, a phone that left the relay was marked "sync off". Now it's just unlinked.
@@ -260,6 +275,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (relay == null) store.shareFamilyFromDevice(now())
         // The home screen widgets read what the app last wrote (widget/WidgetWriter.kt).
         com.doyourwork.app.widget.WidgetWriter.start(this)
+        // A push from another phone: catch up.
+        viewModelScope.launch { PushService.arrived.collect { requestSync() } }
     }
 
     /** The real relay (sync/Servers.kt) for every build, or a debug build's in-memory one. See build.gradle.kts. */
@@ -296,6 +313,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 store.prepareForNewServer(now())
                 transport.incrementAndGet()
                 relay = r; relayLinked.value = true
+                pushes.linkChanged()
                 // It has the family already: no "Loading the family" for this one.
                 prefs.edit().putBoolean(KEY_SYNCED, true).apply(); syncedOnce.value = true
                 requestSync()
@@ -321,6 +339,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().remove(KEY_SYNCED).apply()
         syncedOnce.value = false
         relay = r; relayLinked.value = true
+        pushes.linkChanged()
         requestSync()
         null
     }
@@ -358,6 +377,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         vault.clear()
         transport.incrementAndGet()
         relay = null; relayLinked.value = false
+        pushes.linkChanged()
         syncStatus.value = "idle"
         store.shareFamilyFromDevice(now())
         // A phone dropped before its first load has nothing to wait for: it goes to setup.
@@ -369,7 +389,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ─── Admin ──────────────────────────────────────────────────────────────
 
-    fun setStatus(log: ChoreLog, status: String) { store.setStatus(log.id, status); requestSync() }
+    fun setStatus(log: ChoreLog, status: String) { store.setStatus(log.id, status); requestSync(); pushes.decided(log, status) }
 
     private fun level(playerId: String) = Engine.rank(totalXp(playerId, store.logs.value, store.state.value)).level
 
@@ -378,6 +398,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val before = level(log.playerId)
         store.setStatus(log.id, Status.APPROVED)
         requestSync()
+        pushes.decided(log, Status.APPROVED)
         return level(log.playerId) > before
     }
 
@@ -386,6 +407,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val before = logs.map { it.playerId }.distinct().associateWith { level(it) }
         for (l in logs) store.setStatus(l.id, Status.APPROVED)
         requestSync()
+        for (l in logs) pushes.decided(l, Status.APPROVED)
         return before.any { (id, lvl) -> level(id) > lvl }
     }
 

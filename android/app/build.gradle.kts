@@ -21,8 +21,8 @@ android {
         applicationId = "com.gyattchores.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 29
-        versionName = "1.8"
+        versionCode = 30
+        versionName = "1.9"
     }
 
     // The Play Store upload key. Its password lives outside the repo, in
@@ -63,7 +63,7 @@ android {
             dimension = "dist"
             applicationId = "com.doyourwork.app" // permanent once uploaded to the Play Store
             // The store version, matching the iPhone app's; release.sh only changes the github one.
-            versionName = "1.8"
+            versionName = "1.9"
             signingConfig = upload ?: signingConfigs.getByName("debug")
         }
     }
@@ -110,6 +110,27 @@ androidComponents {
         // Kept from the app's first name on purpose, like the ids above, so installed test builds keep updating.
         v.applicationId.set("com.gyattchores.app.debug")
     }
+    // Push between the family's phones (PushCenter.kt) goes through Firebase. Its settings live
+    // outside the repo, in ~/.android/doyourwork-firebase.properties (override the path with
+    // DOYOURWORK_FIREBASE_PROPERTIES): projectId, apiKey, senderId, and appId.<application id>
+    // for each of com.doyourwork.app, com.gyattchores.app and com.gyattchores.app.debug. A build
+    // without them (CI, a fresh checkout) has push off and works otherwise the same.
+    val firebaseFile = File(System.getenv("DOYOURWORK_FIREBASE_PROPERTIES") ?: "${System.getProperty("user.home")}/.android/doyourwork-firebase.properties")
+    val firebase = Properties().apply { if (firebaseFile.isFile) firebaseFile.inputStream().use(::load) }
+    onVariants { v ->
+        val id = when {
+            v.flavorName == "play" -> "com.doyourwork.app"
+            v.buildType == "debug" -> "com.gyattchores.app.debug"
+            else -> "com.gyattchores.app"
+        }
+        val appId = firebase.getProperty("appId.$id").orEmpty()
+        fun field(name: String, value: String) =
+            v.buildConfigFields.put(name, com.android.build.api.variant.BuildConfigField("String", "\"$value\"", null))
+        field("FCM_APP_ID", appId)
+        field("FCM_API_KEY", if (appId.isEmpty()) "" else firebase.getProperty("apiKey").orEmpty())
+        field("FCM_PROJECT_ID", if (appId.isEmpty()) "" else firebase.getProperty("projectId").orEmpty())
+        field("FCM_SENDER_ID", if (appId.isEmpty()) "" else firebase.getProperty("senderId").orEmpty())
+    }
 }
 
 dependencies {
@@ -132,6 +153,10 @@ dependencies {
     // Draws the "Add a phone" QR code and reads it with the camera. No Play services.
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // Push between the family's phones (PushCenter.kt): Firebase Cloud Messaging only, set up by
+    // hand, with analytics and delivery metrics off. It carries only words sealed with the family key.
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 
     testImplementation("junit:junit:4.13.2")
     if (storeScreenshots) {
