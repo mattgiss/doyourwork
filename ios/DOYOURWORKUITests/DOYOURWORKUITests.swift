@@ -1352,6 +1352,21 @@ final class DOYOURWORKUITests: XCTestCase {
         }
     }
 
+    /// Phones' "Join with a code", then "Scan the code" in the dialog that asks first. On a slow
+    /// simulator the tap, right after the card scrolls into view, can be lost and the dialog never
+    /// comes (seen on iPhone 16e), so tap again while it hasn't shown up. The dialog's button is
+    /// tapped once it has stopped moving.
+    private func scanAJoinCode(in app: XCUIApplication) {
+        let join = app.buttons["Join with a code"]
+        let scan = app.buttons["Scan the code"]
+        for _ in 0..<3 where !scan.exists {
+            reveal(join, in: app)
+            if isOnScreen(join) { join.tap() }
+            _ = scan.waitForExistence(timeout: wait / 3)
+        }
+        tapWhenReady(scan, "the join dialog's Scan the code")
+    }
+
     private func label(startingWith text: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
@@ -1375,8 +1390,7 @@ final class DOYOURWORKUITests: XCTestCase {
     func testJoiningWithACodeLoadsTheOtherPhonesFamily() {
         let app = launch(["-resetData", "-demoFamily", "-scanResult", "seeded"])
         phonesSection(in: app)
-        app.buttons["Join with a code"].tap()
-        app.buttons["Scan the code"].tap()
+        scanAJoinCode(in: app)
         // The other phone's family (jules and kai) replaces the demo one (riley and sam), and the
         // app is back on its pages.
         // page-feed, as on a wide screen the family is a pane of its own with no page button.
@@ -1455,8 +1469,7 @@ final class DOYOURWORKUITests: XCTestCase {
     func testACodeFromSomewhereElseIsRefused() {
         let app = launch(["-resetData", "-demoFamily", "-scanResult", "https://example.com"])
         phonesSection(in: app)
-        app.buttons["Join with a code"].tap()
-        app.buttons["Scan the code"].tap()
+        scanAJoinCode(in: app)
         XCTAssertTrue(app.staticTexts["That isn't a DOYOURWORK code."].waitForExistence(timeout: wait))
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Join with a code"].waitForExistence(timeout: wait), "nothing changed")
@@ -1504,8 +1517,7 @@ final class DOYOURWORKUITests: XCTestCase {
     func testAPhoneLeftOutOfTheFamilyIsToldAndKeepsItsData() {
         let app = launch(["-resetData", "-demoFamily", "-scanResult", "seeded", "-seededDeletes"])
         phonesSection(in: app)
-        app.buttons["Join with a code"].tap()
-        app.buttons["Scan the code"].tap()
+        scanAJoinCode(in: app)
         // Sync runs every 10 seconds, so the message can come before there's time to look
         // around: wait for it first.
         XCTAssertTrue(app.staticTexts["This phone is no longer in the family's sync. Everything on it stays here."].waitForExistence(timeout: 30))
