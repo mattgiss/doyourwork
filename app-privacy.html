@@ -28,7 +28,7 @@
   <div class="wrap">
     <div class="eyebrow">DOYOURWORK for iPhone, iPad and Android</div>
     <h1>Privacy policy</h1>
-    <p>Last updated November 28, 2026</p>
+    <p>Last updated December 6, 2026</p>
   </div>
 </header>
 
@@ -41,6 +41,7 @@
   <p>To work as a scoreboard the app stores, on your device only:</p>
   <ul>
     <li>The names and display names you type for the people in your household</li>
+    <li>Profile photos, if you add one: a small square picture, taken with the camera or picked from your photos</li>
     <li>Your chore list</li>
     <li>A log of chores done: who, which chore, its points and minutes, when, and whether it was approved</li>
     <li>Which people are admins, and a scrambled form of each admin code (never the code itself)</li>
@@ -56,10 +57,10 @@
   <p>In <strong>Admin</strong>, <strong>Add a phone</strong> shows a QR code, and the other phone scans it inside the app to join. From then on the family's phones keep each other up to date through our server. This is how it works:</p>
   <ul>
     <li><strong>The key stays with your family.</strong> The first phone makes a random encryption key. It travels to another phone only inside the QR code, which is scanned in person and works once, for ten minutes. We never receive the key.</li>
-    <li><strong>Everything is sealed before it's sent.</strong> Names, chores, logs, approvals, admin codes and dares are encrypted on the phone (AES-256-GCM) before they're sent. Even the names of the lists they belong to are scrambled.</li>
+    <li><strong>Everything is sealed before it's sent.</strong> Names, profile photos, chores, logs, approvals, admin codes and dares are encrypted on the phone (AES-256-GCM) before they're sent. Even the names of the lists they belong to are scrambled.</li>
     <li><strong>What our server can see:</strong> a random ID for your family, an anonymous ID for each phone and when it joined, and the encrypted records themselves, with their sizes and when they changed. Like any internet service, it also sees the IP address a phone connects from. It can't see who you are or what's in your scoreboard.</li>
     <li><strong>Who runs it.</strong> The server is a database hosted by Supabase, in the United States. Supabase stores the encrypted records for us and can't read them either.</li>
-    <li><strong>The camera</strong> is used only to read the QR code while you're scanning. Nothing it sees is saved or sent.</li>
+    <li><strong>The camera</strong> is used only when you ask: to read the QR code while you're scanning, which is never saved or sent, or to take a profile photo, which is kept like any other photo you add.</li>
   </ul>
   <p>Some things happen only under your control, not ours:</p>
   <ul>
