@@ -453,6 +453,8 @@ struct FeedPage: View {
                 // where an earlier day's waiting chores get looked at.
                 row(p, sentence(store.shownName(p), " \(Phrase.did(store.choreName(l.choreId))) \(when)."), bolt: false,
                     waiting: l.status == Status.pending ? l : nil) {
+                    // It was the chore of the day, worth double.
+                    if l.choreOfDay { Image(systemName: "star.fill").foregroundStyle(Palette.heat.stops[0]).accessibilityLabel("chore of the day") }
                     Text(l.timestamp.formatted(date: .omitted, time: .shortened)).foregroundStyle(Color.done)
                     Text(word).foregroundStyle(color)
                 }

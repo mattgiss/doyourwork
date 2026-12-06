@@ -106,6 +106,9 @@ struct ChoreTile: View {
     var showsVerdict = true
     /// On a schedule and due today: said under the name, beside the minutes.
     var due = false
+    /// Today's chore of the day: starred under the name, and "double points" beside the minutes
+    /// (in place of "due today", which is still read out).
+    var choreOfDay = false
     var onToggle: (() -> Void)? = nil
 
     var body: some View {
@@ -122,10 +125,14 @@ struct ChoreTile: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(name).font(.app(.callout)).fontWeight(.semibold).strikethrough(struck).foregroundStyle(ink)
                 .lineLimit(3).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+            if choreOfDay {
+                Text("\(Image(systemName: "star.fill")) Chore of the day").lineLimit(1).minimumScaleFactor(0.8)
+                    .font(.app(.footnote)).fontWeight(.bold).foregroundStyle(lit ? palette.ink : Color.appText)
+            }
             Spacer(minLength: 0)
             HStack(spacing: 6) {
                 if let verdict { if showsVerdict { Text(verdict.0).font(.app(.footnote)).fontWeight(.bold).foregroundStyle(lit ? palette.ink : verdict.1) } }
-                else { Text(due ? "\(minutes) min · due today" : "\(minutes) min").lineLimit(1).minimumScaleFactor(0.8).font(.app(.footnote)).fontWeight(.semibold).foregroundStyle(lit ? palette.ink.opacity(0.85) : Color.done) }
+                else { Text(choreOfDay ? "\(minutes) min · double points" : due ? "\(minutes) min · due today" : "\(minutes) min").lineLimit(1).minimumScaleFactor(0.8).font(.app(.footnote)).fontWeight(.semibold).foregroundStyle(lit ? palette.ink.opacity(0.85) : Color.done) }
                 Spacer(minLength: 0)
                 if escalLevel > 0 { Text(escalLevel == 1 ? "!" : "!!").font(.app(.callout)).fontWeight(.black).foregroundStyle(lit ? palette.ink : (escalLevel == 1 ? Theme.warn : Theme.bad)) }
                 if !picking && status == nil { Image(systemName: checked ? "checkmark.circle.fill" : "circle").foregroundStyle(ink) }
@@ -139,7 +146,8 @@ struct ChoreTile: View {
         .onTapGesture { if status == nil { onToggle?() } }
         .animation(.easeOut(duration: 0.2), value: checked)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(verdict.map { "\(name), \($0.0)" } ?? (due ? "\(name), due today" : name))
+        .accessibilityLabel(verdict.map { "\(name), \($0.0)" }
+                            ?? name + (due ? ", due today" : "") + (choreOfDay ? ", chore of the day, double points" : ""))
         .accessibilityAddTraits(status == nil && onToggle != nil ? .isButton : [])
         .accessibilityValue(status == nil ? (checked ? "checked" : "not checked") : "")
     }

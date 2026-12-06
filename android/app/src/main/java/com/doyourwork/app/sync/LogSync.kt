@@ -15,6 +15,8 @@ data class RemoteLog(
     val createdAt: Long,
     /** Relay records carry it; logs from the old plain tables didn't. */
     val minutes: Int? = null,
+    /** It was the chore of the day. Only newer relay records carry it. */
+    val choreOfDay: Boolean = false,
 )
 
 interface LogApi {
@@ -77,7 +79,8 @@ object LogSync {
         for (r in rows) {
             val i = indexByRemote[r.id]
             if (i == null) {
-                work += ChoreLog("r_${r.id}", r.id, r.playerId, r.playerName, r.choreId, r.choreName, r.points, r.minutes, r.status, r.createdAt)
+                work += ChoreLog("r_${r.id}", r.id, r.playerId, r.playerName, r.choreId, r.choreName, r.points, r.minutes, r.status, r.createdAt,
+                    choreOfDay = r.choreOfDay)
             } else if (!work[i].statusDirty && work[i].status != r.status) {
                 work[i] = work[i].copy(status = r.status)
             }

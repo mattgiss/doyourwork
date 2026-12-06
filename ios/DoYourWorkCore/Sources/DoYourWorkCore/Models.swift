@@ -91,13 +91,17 @@ public struct ChoreLog: Codable, Identifiable, Hashable {
     public var parentPick: Bool
     /// Family build: the status was changed here and hasn't reached the server yet.
     public var statusDirty: Bool
+    /// It was the chore of the day when it was logged, so `points` is already doubled. Synced and
+    /// backed up, but only when true; older versions leave it out.
+    public var choreOfDay: Bool
 
     public init(id: String = UUID().uuidString, remoteId: String? = nil, playerId: String, playerName: String,
                 choreId: String, choreName: String, points: Int, minutes: Int?, status: String, timestamp: Date,
-                parentPick: Bool = false, statusDirty: Bool = false) {
+                parentPick: Bool = false, statusDirty: Bool = false, choreOfDay: Bool = false) {
         self.id = id; self.remoteId = remoteId; self.playerId = playerId; self.playerName = playerName
         self.choreId = choreId; self.choreName = choreName; self.points = points; self.minutes = minutes
         self.status = status; self.timestamp = timestamp; self.parentPick = parentPick; self.statusDirty = statusDirty
+        self.choreOfDay = choreOfDay
     }
 
     // Saves from the on-device app have no sync fields.
@@ -115,6 +119,7 @@ public struct ChoreLog: Codable, Identifiable, Hashable {
         timestamp = try c.decode(Date.self, forKey: .timestamp)
         parentPick = try c.decodeIfPresent(Bool.self, forKey: .parentPick) ?? false
         statusDirty = try c.decodeIfPresent(Bool.self, forKey: .statusDirty) ?? false
+        choreOfDay = try c.decodeIfPresent(Bool.self, forKey: .choreOfDay) ?? false
     }
 }
 

@@ -155,12 +155,16 @@ public actor RelayClient: LogAPI, StateAPI {
         let points: Int, minutes: Int?, status: String
         /// Milliseconds since 1970.
         let timestamp: Int64
+        /// Only there when true, so older versions see the record they always did (they skip keys
+        /// they don't know).
+        var choreOfDay: Bool? = nil
     }
 
     private func sealLog(_ log: ChoreLog, rowId: String) throws -> Record {
         let ms = Int64((log.timestamp.timeIntervalSince1970 * 1000).rounded())
         let p = LogPayload(id: rowId, playerId: log.playerId, playerName: log.playerName, choreId: log.choreId, choreName: log.choreName,
-                           points: log.points, minutes: log.minutes, status: log.status, timestamp: ms)
+                           points: log.points, minutes: log.minutes, status: log.status, timestamp: ms,
+                           choreOfDay: log.choreOfDay ? true : nil)
         return Record(household_id: household, kind: "log", row_id: rowId,
                       ciphertext: try keys.seal(JSONEncoder().encode(p), kind: "log", rowId: rowId), client_updated_at: Int64(now().timeIntervalSince1970 * 1000))
     }
@@ -171,7 +175,7 @@ public actor RelayClient: LogAPI, StateAPI {
         _ = try await rest("POST", "records?on_conflict=household_id,kind,row_id", body: [try sealLog(log, rowId: rowId)],
                            prefer: "resolution=merge-duplicates,return=minimal")
         return RemoteLog(id: rowId, playerId: log.playerId, playerName: log.playerName, choreId: log.choreId, choreName: log.choreName,
-                         points: log.points, status: log.status, createdAt: log.timestamp, minutes: log.minutes)
+                         points: log.points, status: log.status, createdAt: log.timestamp, minutes: log.minutes, choreOfDay: log.choreOfDay)
     }
 
     public func updateStatus(_ log: ChoreLog) async throws -> Bool {
@@ -189,7 +193,8 @@ public actor RelayClient: LogAPI, StateAPI {
             guard let data = try? keys.open(r.ciphertext, kind: "log", rowId: r.row_id),
                   let p = try? JSONDecoder().decode(LogPayload.self, from: data), p.id == r.row_id else { bad += 1; return nil }
             return RemoteLog(id: r.row_id, playerId: p.playerId, playerName: p.playerName, choreId: p.choreId, choreName: p.choreName,
-                             points: p.points, status: p.status, createdAt: Date(timeIntervalSince1970: Double(p.timestamp) / 1000), minutes: p.minutes)
+                             points: p.points, status: p.status, createdAt: Date(timeIntervalSince1970: Double(p.timestamp) / 1000), minutes: p.minutes,
+                             choreOfDay: p.choreOfDay ?? false)
         }
         unreadable = bad
         return logs

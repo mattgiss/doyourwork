@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -171,6 +172,9 @@ fun FeedPage(
                 for (l in choresByDay[day].orEmpty()) {
                     val who = byId.getValue(l.playerId)
                     FeedItem(who, characters[l.playerId], bolded(who.shownName, Phrase.sentence(who.shownName, l.choreName, day, today))) {
+                        // It was the chore of the day, worth double.
+                        if (l.choreOfDay) Text("\u2605 ", color = Themes.current.main, style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = "chore of the day" })
                         Text(Instant.ofEpochMilli(l.timestamp).atZone(zone).toLocalTime().format(time), color = Done,
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         Text("  " + feedStatus(l.status), color = when (l.status) { Status.APPROVED -> Good; Status.REJECTED -> Bad; else -> Done },

@@ -143,6 +143,43 @@ object Engine {
         return when (every) { 1 -> "Every day"; 7 -> "Every week"; else -> "Every $every days" }
     }
 
+    // ─── Chore of the day ───────────────────────────────────────────────────
+
+    /** How many of the longest-left chores the chore of the day is drawn from. */
+    const val CHORE_OF_DAY_SHORTLIST = 3
+
+    /**
+     * The chore of the day on [day]: worth double points to whoever does it. Every phone in the
+     * family works out the same one from the same logs, with no sync of its own, and it can't
+     * change during the day, because only logs from before that day count (turned-down ones don't).
+     *
+     * The chores due at the start of the day (by [isDue]), or every chore if none are, ranked by
+     * whole days since anyone in the family last did it (never done is [NEVER]), most first, ties
+     * by id. Of the top [CHORE_OF_DAY_SHORTLIST], the one at `fnv1a(day) % count`. Null for no
+     * chores. Same rule as iOS.
+     */
+    fun choreOfTheDay(pool: List<Chore>, day: LocalDate, logs: List<ChoreLog>, zone: ZoneId): String? {
+        val start = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val before = logs.filter { it.timestamp < start && it.status != Status.REJECTED }
+        val due = pool.filter { isDue(it, day, before, zone) }
+        val candidates = due.ifEmpty { pool }
+        if (candidates.isEmpty()) return null
+        val last = HashMap<String, Long>()
+        for (l in before) if (l.timestamp > (last[l.choreId] ?: Long.MIN_VALUE)) last[l.choreId] = l.timestamp
+        fun daysSince(id: String): Int = last[id]?.let { floor((start - it).toDouble() / DAY_MS).toInt() } ?: NEVER
+        val top = candidates.map { it.id to daysSince(it.id) }
+            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+            .take(CHORE_OF_DAY_SHORTLIST)
+        return top[(fnv1a(day.toString()) % top.size).toInt()].first
+    }
+
+    /** The picker list with the chore of the day (if it's there) moved to the very top. */
+    fun choreOfDayFirst(pool: List<EnrichedChore>, choreOfDay: String?): List<EnrichedChore> =
+        if (choreOfDay == null) pool else pool.filter { it.id == choreOfDay } + pool.filter { it.id != choreOfDay }
+
+    /** Points a log of [chore] earns: double for the chore of the day. */
+    fun logPoints(chore: Chore, choreOfDay: Boolean): Int = if (choreOfDay) chore.pts * 2 else chore.pts
+
     // ─── XP / rank / streak ─────────────────────────────────────────────────
 
     fun momentumMult(streak: Int): Double = 1 + minOf(streak, 10) * 0.1

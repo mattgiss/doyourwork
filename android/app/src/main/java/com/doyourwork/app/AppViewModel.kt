@@ -70,6 +70,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Chores on a schedule that are due today and nobody has done yet. */
     fun dueToday(logs: List<ChoreLog>): Set<String> = Engine.dueIds(store.pool, today(), logs, zone)
 
+    /** Today's chore of the day: double points to whoever does it. The same on every phone. */
+    fun choreOfTheDay(logs: List<ChoreLog>): String? = Engine.choreOfTheDay(store.pool, today(), logs, zone)
+
     /** Chores on a schedule that come due tomorrow (not counting ones already due today). */
     fun dueTomorrow(logs: List<ChoreLog>): List<Chore> = Engine.dueTomorrow(store.pool, logs, now(), zone)
 
@@ -147,9 +150,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pushes.submitted(player, sent)
     }
 
+    /**
+     * The chore of the day is worth double. ([ChoreLog.parentPick] doubled points once too; it's
+     * never set any more, and the two never add up to more than double.)
+     */
     private fun newLog(player: Player, choreId: String, minutes: Int): ChoreLog? {
         val c = store.poolById[choreId] ?: return null
-        return ChoreLog(UUID.randomUUID().toString(), null, player.id, player.name, c.id, c.name, c.pts, minutes, Status.PENDING, now())
+        val special = choreOfTheDay(store.logs.value) == c.id
+        return ChoreLog(UUID.randomUUID().toString(), null, player.id, player.name, c.id, c.name, Engine.logPoints(c, special), minutes,
+            Status.PENDING, now(), choreOfDay = special)
     }
 
     // ─── Dares ──────────────────────────────────────────────────────────────
