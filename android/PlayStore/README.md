@@ -192,6 +192,12 @@ Release notes for 1.3:
 A new game after you send your card: Eat the dots, a snake game you steer with swipes. On tablets and foldables, the screen opens up: today's progress for the whole family beside the list, and the two sides split at the fold.
 ```
 
+Release notes for 1.8:
+
+```
+Chores can repeat on a schedule: on the days you pick, like Mondays and Thursdays, or every few days. A chore that's due today sits at the top of the list marked "due today", and tomorrow's are listed underneath. Say it as you add chores, like "water the plants every Wednesday", and the schedule is set for you.
+```
+
 Release notes for 1.6:
 
 ```
