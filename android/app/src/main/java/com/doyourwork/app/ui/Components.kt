@@ -47,11 +47,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doyourwork.app.engine.Engine
+import com.doyourwork.app.model.Chore
 import com.doyourwork.app.model.Rank
 
 /**
@@ -148,6 +150,18 @@ fun SectionLabel(text: String, color: Color = Done, padded: Boolean = true) {
     // Said plainly, as a heading in a sentence would be, not spaced-out capitals.
     Text(text.replaceFirstChar { it.uppercase() }, color = color, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(horizontal = if (padded) 16.dp + LocalColumnInset.current else 0.dp).padding(top = 18.dp, bottom = 8.dp))
+}
+
+/** The chores that come due tomorrow, under the day's list: a look ahead, nothing to tap. Nothing
+ *  shows when there are none. As on iOS (`TomorrowStrip`). */
+@Composable
+fun TomorrowStrip(chores: List<Chore>) {
+    if (chores.isEmpty()) return
+    Column(Modifier.fillMaxWidth().testTag("tomorrow").semantics(mergeDescendants = true) {}) {
+        SectionLabel("Coming up tomorrow", padded = false)
+        Text(chores.joinToString(", ") { it.name }, color = Ink, style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 12.dp))
+    }
 }
 
 /** Not a parent's verdict: another player got this chore in first today. */

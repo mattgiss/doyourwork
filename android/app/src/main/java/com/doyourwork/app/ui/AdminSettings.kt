@@ -38,6 +38,8 @@ import androidx.fragment.app.FragmentActivity
 import com.doyourwork.app.AppViewModel
 import com.doyourwork.app.ReminderReceiver
 import com.doyourwork.app.engine.Reminders
+import com.doyourwork.app.engine.Engine
+import androidx.compose.foundation.layout.Column
 import com.doyourwork.app.model.Chore
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -158,7 +160,10 @@ private fun ChoresCard(vm: AppViewModel, pool: List<Chore>) {
     }
     SoftButton("Add chores", Modifier.padding(vertical = 10.dp), onSurface = true) { fb.tap(); requireAdmin { adding = true } }
     for (c in pool) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(c.name, color = Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            Text(c.name, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Engine.scheduleText(c)?.let { Text(it, color = Done, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+        }
         Text("${c.tiers.firstOrNull() ?: 0}m", color = Done)
         TextButton(onClick = { fb.tap(); requireAdmin { editing = c } }) { Text("Edit", color = Ink, fontWeight = FontWeight.Bold) }
     }

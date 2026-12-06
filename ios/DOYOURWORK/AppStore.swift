@@ -244,6 +244,10 @@ final class AppStore: ObservableObject {
         for chore in pool { since[chore.id] = [settings.choreAdded[chore.id], joined].compactMap { $0 }.max() }
         return Engine.pickableChores(pool: pool, playerId: playerId, logs: logs, now: Date(), knownSince: since)
     }
+    /// Chores on a schedule that are due today and nobody has done yet.
+    var dueToday: Set<String> { Engine.dueIds(pool: pool, on: Date(), logs: logs, calendar: calendar) }
+    /// Chores on a schedule that come due tomorrow (not counting ones already due today).
+    var dueTomorrow: [Chore] { Engine.dueTomorrow(pool: pool, logs: logs, now: Date(), calendar: calendar) }
     /// Chore XP plus XP from settled dares.
     func totalXp(_ playerId: String) -> Int {
         Engine.xp(playerId: playerId, logs: logs, calendar: calendar) + Engine.dareXp(playerId: playerId, dares: dares, logs: logs, today: todayKey, calendar: calendar)
@@ -488,7 +492,11 @@ final class AppStore: ObservableObject {
         var names = Set(pool.map { $0.name.lowercased() }), ids = Set(pool.map(\.id))
         var fresh: [Chore] = []
         for chore in chores where names.insert(chore.name.lowercased()).inserted {
-            let c = ids.contains(chore.id) ? ChoreIntake.make(name: chore.name, minutes: chore.tiers.first ?? 5, takenIds: ids) : chore
+            var c = chore
+            if ids.contains(chore.id) {
+                c = ChoreIntake.make(name: chore.name, minutes: chore.tiers.first ?? 5, takenIds: ids)
+                c.weekdays = chore.weekdays; c.everyDays = chore.everyDays
+            }
             ids.insert(c.id)
             fresh.append(c)
         }
@@ -501,10 +509,13 @@ final class AppStore: ObservableObject {
         return fresh.count
     }
 
-    /// Renames or re-times a chore. Its id, and so its history, stays the same.
-    func updateChore(_ chore: Chore, name: String, minutes: Int) {
+    /// Renames, re-times or re-schedules a chore. Its id, and so its history, stays the same.
+    func updateChore(_ chore: Chore, name: String, minutes: Int, weekdays: [Int]? = nil, everyDays: Int? = nil) {
         guard let i = pool.firstIndex(where: { $0.id == chore.id }), let clean = ChoreIntake.tidyName(name) else { return }
-        pool[i] = ChoreIntake.make(name: clean, minutes: minutes, id: chore.id)
+        var updated = ChoreIntake.make(name: clean, minutes: minutes, id: chore.id)
+        updated.weekdays = weekdays.flatMap { $0.isEmpty ? nil : $0.sorted() }
+        updated.everyDays = updated.weekdays == nil ? everyDays.flatMap { $0 > 0 ? $0 : nil } : nil
+        pool[i] = updated
         familyChanged()
     }
 

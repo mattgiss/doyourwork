@@ -27,6 +27,11 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Messages that mean the simulator, not the app, got in the way of a UI test run. The App Store
+  # screenshots step, one short test, tries once more when one shows up.
+  SIMULATOR_TROUBLE: "failed to initialize for UI testing|Timed out while acquiring background assertion|Failed to get background assertion"
+
 jobs:
   # Every PR to main runs this workflow, so its checks always report and main can require them.
   # This works out whether the PR touches the iOS app or the shared test data; the jobs below skip themselves when it doesn't,
@@ -165,7 +170,9 @@ jobs:
             DEVICE="$ALT"
           fi
           # A simulator that's still starting up can refuse the test runner ("failed to
-          # initialize for UI testing"), which says nothing about the app. Try once more.
+          # initialize for UI testing", or "Testing failed" before any test case starts),
+          # which says nothing about the app. Try once more. (Not on a launch timeout part way
+          # through: that would run the whole hour-long suite again.)
           for attempt in 1 2; do
             rm -rf "results/$SLUG.xcresult"
             xcodebuild test \
@@ -176,8 +183,9 @@ jobs:
               -resultBundlePath "results/$SLUG.xcresult" \
               < /dev/null 2>&1 | tee "build-$SLUG.log" \
               | grep -E "error:|Test Case|Test Suite|XCTAssert|failed|\*\* " || true
-            grep -q "failed to initialize for UI testing" "build-$SLUG.log" || break
-            echo "The simulator wasn't ready for the test runner (attempt $attempt)."
+            if grep -q "Test Case '" "build-$SLUG.log" && ! grep -q "failed to initialize for UI testing" "build-$SLUG.log"; then break; fi
+            echo "The test runner didn't start on the simulator (attempt $attempt):"
+            grep -A8 "Testing failed:" "build-$SLUG.log" | head -12 || true
           done
           status=0
           if ! grep -q "TEST SUCCEEDED" "build-$SLUG.log"; then
@@ -268,8 +276,12 @@ jobs:
                 -resultBundlePath "results/$folder.xcresult" \
                 < /dev/null 2>&1 | tee "build-$folder.log" \
                 | grep -E "error:|Test Case|Test Suite|XCTAssert|failed|\*\* " || true
-              grep -q "failed to initialize for UI testing" "build-$folder.log" || break
-              echo "The simulator wasn't ready for the test runner (attempt $attempt)."
+              # Try once more if the simulator, not the app, got in the way: the runner couldn't
+              # start ("failed to initialize for UI testing", or "Testing failed" before any test
+              # case), or couldn't launch the app ("Timed out while acquiring background assertion").
+              if grep -q "Test Case '" "build-$folder.log" && ! grep -qE "$SIMULATOR_TROUBLE" "build-$folder.log"; then break; fi
+              echo "The test didn't start on the simulator (attempt $attempt):"
+              grep -A8 "Testing failed:" "build-$folder.log" | head -12 || true
             done
             echo "::endgroup::"
             xcrun simctl shutdown "$udid" < /dev/null || true

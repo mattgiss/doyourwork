@@ -17,7 +17,11 @@ object ChoreIntake {
     /** A chore has to fit on a day's card. */
     val minuteRange = 1..Engine.DAILY_MINUTES
 
-    data class Found(val name: String, val minutes: Int?)
+    data class Found(val name: String, val minutes: Int?, val schedule: Schedule = Schedule())
+
+    /** How often a chore was said to come round: on set days of the week, or every so many days.
+     *  Both null when nothing was said. Fits [Chore.weekdays] and [Chore.everyDays]. */
+    data class Schedule(val weekdays: List<Int>? = null, val everyDays: Int? = null)
 
     /** The chores found in [text], leaving out any already on the list (matched by name). */
     fun parse(text: String, existing: List<Chore> = emptyList()): List<Chore> {
@@ -28,6 +32,7 @@ object ChoreIntake {
             if (out.size >= MAX_CHORES_PER_PASS) break
             if (!names.add(key(found.name))) continue
             val chore = make(found.name, found.minutes ?: guessMinutes(found.name), ids)
+                .copy(weekdays = found.schedule.weekdays, everyDays = found.schedule.everyDays)
             ids += chore.id
             out += chore
         }
@@ -60,7 +65,7 @@ object ChoreIntake {
         return if (name.any { it.isLetter() }) name else null
     }
 
-    /** The pieces of [text] that read as chores, in order, with any time that was mentioned. */
+    /** The pieces of [text] that read as chores, in order, with any time and schedule that was mentioned. */
     fun split(text: String): List<Found> {
         val out = ArrayList<Found>()
         val separators = setOf('\n', '\r', ',', ';', '.', '!', '?', '•', '·', '\t', ':')
@@ -68,14 +73,22 @@ object ChoreIntake {
         val plain = text.lowercase().replace('’', '\'')
         for (piece in plain.split { it in separators }) {
             val words = piece.split(Regex("\\s+")).map(::trimmed).filter { it.isNotEmpty() }
+            // A schedule said on its own ahead of a chore ("on mondays and thursdays take out the
+            // trash") goes with the chore that follows it.
+            var ahead = Schedule()
             for (fragment in fragments(words)) {
                 val w = fragment.toMutableList()
                 val minutes = takeMinutes(w)
+                val schedule = takeSchedule(w)
                 stripEnds(w)
-                val name = tidyName(w.joinToString(" ")) ?: continue
-                val last = w.lastOrNull() ?: continue
-                if (name.length < 3 || name in fillers || last in danglers) continue
-                out += Found(name, minutes)
+                val name = tidyName(w.joinToString(" "))
+                val last = w.lastOrNull()
+                if (name == null || last == null || name.length < 3 || name in fillers || last in danglers) {
+                    if (schedule != Schedule()) ahead = schedule
+                    continue
+                }
+                out += Found(name, minutes, if (schedule == Schedule()) ahead else schedule)
+                ahead = Schedule()
             }
         }
         return out
@@ -171,6 +184,82 @@ object ChoreIntake {
         while (lo > 0 && words[lo - 1] in timeLeadIns) lo--
         repeat(hi - lo) { words.removeAt(lo) }
         return minutes.coerceIn(minuteRange.first, minuteRange.last)
+    }
+
+    // ─── Schedules ──────────────────────────────────────────────────────────
+
+    /** Day names, 1 Sunday to 7 Saturday as iOS counts them. Short forms ("wed") only count after
+     *  "every", "on" or "each", or in a run of days, so "sun room" stays a room. */
+    private val dayNames = mapOf(
+        "sunday" to 1, "sundays" to 1, "monday" to 2, "mondays" to 2, "tuesday" to 3, "tuesdays" to 3, "wednesday" to 4, "wednesdays" to 4,
+        "thursday" to 5, "thursdays" to 5, "friday" to 6, "fridays" to 6, "saturday" to 7, "saturdays" to 7,
+    )
+    private val shortDays = mapOf(
+        "sun" to 1, "mon" to 2, "tue" to 3, "tues" to 3, "wed" to 4, "thu" to 5, "thur" to 5, "thurs" to 5, "fri" to 6, "sat" to 7,
+    )
+    /** Words that stand for several days at once. */
+    private val dayGroups = mapOf(
+        "weekday" to listOf(2, 3, 4, 5, 6), "weekdays" to listOf(2, 3, 4, 5, 6), "weekend" to listOf(1, 7), "weekends" to listOf(1, 7),
+    )
+    private val dayLeadIns = setOf("every", "on", "each")
+
+    /** How often, said in so many words, as days. Longer phrases first. */
+    private val intervals: List<Pair<List<String>, Int>> = listOf(
+        "every single day" to 1, "every other day" to 2, "every other week" to 14, "every couple of days" to 2,
+        "every couple days" to 2, "every few days" to 3, "once a day" to 1, "once a week" to 7, "once a month" to 30,
+        "every day" to 1, "each day" to 1, "every morning" to 1, "every night" to 1, "every evening" to 1,
+        "each morning" to 1, "each night" to 1, "every week" to 7, "each week" to 7, "every month" to 30,
+        "daily" to 1, "nightly" to 1, "weekly" to 7, "biweekly" to 14, "fortnightly" to 14, "monthly" to 30,
+    ).map { (p, d) -> p.split(" ") to d }.sortedByDescending { it.first.size }
+
+    /** Finds "every wednesday", "on mondays and thursdays", "weekends", "every 3 days", "weekly" in
+     *  [words], removes it, and returns it. Set days win over an interval if both were said. Same as iOS. */
+    private fun takeSchedule(words: MutableList<String>): Schedule {
+        val days = takeDays(words)
+        val every = takeInterval(words)
+        return if (days != null) Schedule(weekdays = days) else Schedule(everyDays = every)
+    }
+
+    private fun day(word: String, afterLeadIn: Boolean): List<Int>? =
+        dayNames[word]?.let(::listOf) ?: dayGroups[word] ?: if (afterLeadIn) shortDays[word]?.let(::listOf) else null
+
+    private fun takeDays(words: MutableList<String>): List<Int>? {
+        for (i in words.indices) {
+            val first = day(words[i], i > 0 && words[i - 1] in dayLeadIns) ?: continue
+            val days = first.toMutableSet()
+            var end = i + 1
+            var j = i + 1
+            while (j < words.size) {
+                if (words[j] in setOf("and", "&", "or", "plus")) { j++; continue }
+                val more = day(words[j], true) ?: break
+                days += more; j++; end = j
+            }
+            var start = i
+            if (start > 0 && words[start - 1] in dayLeadIns) start--
+            if (start > 0 && words[start - 1] == "on" && words[start] == "every") start--
+            words.subList(start, end).clear()
+            return days.sorted()
+        }
+        return null
+    }
+
+    private fun takeInterval(words: MutableList<String>): Int? {
+        // "every 3 days", "every two weeks"
+        for (i in words.indices) {
+            if (words[i] != "every" && words[i] != "each" || i + 2 >= words.size) continue
+            val n = words[i + 1].toIntOrNull() ?: numberWords[words[i + 1]] ?: continue
+            if (n <= 0) continue
+            val days = when (words[i + 2]) { "day", "days" -> n; "week", "weeks" -> n * 7; else -> continue }
+            words.subList(i, i + 3).clear()
+            return minOf(days, 30)
+        }
+        for ((phrase, days) in intervals) {
+            if (words.size <= phrase.size) continue
+            for (i in 0..words.size - phrase.size) {
+                if (words.subList(i, i + phrase.size) == phrase) { words.subList(i, i + phrase.size).clear(); return days }
+            }
+        }
+        return null
     }
 
     // ─── Trimming ───────────────────────────────────────────────────────────

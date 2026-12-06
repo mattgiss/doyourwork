@@ -15,6 +15,9 @@ import XCTest
 /// admin, code 2468; riley and sam play); `-demoData` adds a made-up month of chores on top.
 final class DOYOURWORKUITests: XCTestCase {
     private let wait: TimeInterval = 20
+    /// For steps that wait on the sync server (making a join code, deleting the family there):
+    /// the slow CI runners can take well over `wait` to hear back.
+    private let serverWait: TimeInterval = 60
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     override func setUp() {
@@ -838,6 +841,62 @@ final class DOYOURWORKUITests: XCTestCase {
         unlockAdmin(in: app, code: "1357")
     }
 
+    /// A chore on a schedule: set in its editor, it goes to the top of the picker marked "due today"
+    /// on its day, "Suggest a card" puts it in, and one due tomorrow is listed under the chores.
+    func testAChoreOnAScheduleIsDueOnItsDay() {
+        let app = launch(["-resetData", "-demoFamily"])
+        unlockAdmin(in: app)
+        adminSection("Chores", in: app)
+        tapOnceThere(app.buttons["add-chores"])
+        // The fish every 3 days, said in the list itself: never fed, so due today.
+        type("feed the fish 2 minutes every 3 days, water the plants", into: app.textViews["chore-text"])
+        app.buttons["Sort into chores"].tap()
+        let addTwo = app.buttons["Add 2 chores"]
+        XCTAssertTrue(addTwo.waitForExistence(timeout: wait))
+        XCTAssertTrue(app.staticTexts["Every 3 days"].exists, "the review says how often it was said to come round")
+        screenshot("39-intake-schedule", of: app)
+        addTwo.tap()
+        let save = app.buttons["Save"]
+        XCTAssertTrue(app.staticTexts["Every 3 days"].waitForExistence(timeout: wait), "the list says how often it comes round")
+
+        // Its editor opens on that schedule.
+        let editFish = app.buttons["Edit feed the fish"]
+        reveal(editFish, in: app)
+        editFish.tap()
+        XCTAssertTrue(app.steppers["chore-every"].waitForExistence(timeout: wait))
+        XCTAssertEqual(app.steppers["chore-every"].label, "Every 3 days")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: wait))
+
+        // The plants on tomorrow's day of the week.
+        let tomorrow = Calendar.current.component(.weekday, from: Date().addingTimeInterval(86_400))
+        let editPlants = app.buttons["Edit water the plants"]
+        reveal(editPlants, in: app)
+        editPlants.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: wait))
+        app.buttons["Set days"].tap()
+        XCTAssertFalse(save.isEnabled, "set days needs a day")
+        app.buttons["weekday-\(tomorrow)"].tap()
+        XCTAssertTrue(save.isEnabled)
+        screenshot("40-chore-schedule", of: app)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: wait))
+
+        open("riley", in: app)
+        let fish = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'feed the fish, due today'")).firstMatch
+        XCTAssertTrue(fish.waitForExistence(timeout: wait), "the fish is marked due today")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'water the plants, due today'")).firstMatch.exists,
+                       "the plants aren't due till tomorrow")
+        let ahead = app.descendants(matching: .any)["tomorrow"]
+        reveal(ahead, in: app)
+        XCTAssertTrue(ahead.label.contains("water the plants"), "tomorrow's chores are listed: \(ahead.label)")
+        XCTAssertFalse(ahead.label.contains("feed the fish"))
+        reveal(fish, in: app)
+        tapOnceThere(app.buttons["Suggest a card"])
+        XCTAssertTrue(until(wait) { fish.value as? String == "checked" }, "a suggested card starts with what's due")
+        screenshot("41-picker-due-today", of: app)
+    }
+
     /// Everything the app holds can be wiped from inside it.
     func testEraseEverythingStartsOver() throws {
         let app = launch(["-resetData", "-demoData"])
@@ -847,9 +906,8 @@ final class DOYOURWORKUITests: XCTestCase {
         let erase = app.buttons["Erase everything…"]
         reveal(erase, in: app)
         screenshot("30-admin-this-phone", of: app)
-        erase.tap()
         let confirm = app.buttons["Erase players, chores and points"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: wait))
+        tap(erase, until: confirm, "Erase everything asks to confirm")
         confirm.tap()
 
         // Back to a fresh install, and it stays that way after a restart.
@@ -1290,7 +1348,18 @@ final class DOYOURWORKUITests: XCTestCase {
     private func phonesSection(in app: XCUIApplication) {
         unlockAdmin(in: app)
         adminSection("Phones", in: app)
-        reveal(app.buttons["Add a phone"], in: app)
+        let add = app.buttons["Add a phone"]
+        reveal(add, in: app)
+        // "Add a phone" can stop half under the floating tab bar, where a tap lands on the Feed
+        // tab instead (seen on the iPhone 17 Pro runner). Nudge it up clear of the bar.
+        let bar = app.buttons["page-feed"]
+        for _ in 0..<4 {
+            guard let button = try? add.snapshot().frame, let tab = try? bar.snapshot().frame,
+                  tab.minY > app.frame.midY, button.maxX > tab.minX, button.minX < tab.maxX,
+                  button.maxY > tab.minY - 12 else { break }
+            nudgeUp(app)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
     }
 
     private func label(startingWith text: String, in app: XCUIApplication) -> XCUIElement {
@@ -1303,7 +1372,7 @@ final class DOYOURWORKUITests: XCTestCase {
         phonesSection(in: app)
         XCTAssertTrue(app.buttons["Join with a code"].exists, "a phone that isn't linked can join a family")
         tap(app.buttons["Add a phone"], until: app.staticTexts["Scan this with the other phone's camera, inside DOYOURWORK."], "Add a phone opens its sheet")
-        XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: wait), "a QR code to scan")
+        XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: serverWait), "a QR code to scan")
         XCTAssertTrue(label(startingWith: "Expires in", in: app).exists)
         screenshot("40-add-a-phone", of: app)
         app.buttons["Done"].tap()
@@ -1407,11 +1476,11 @@ final class DOYOURWORKUITests: XCTestCase {
         let app = launch(["-resetData", "-demoFamily"])
         phonesSection(in: app)
         app.buttons["Add a phone"].tap()
-        XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: wait))
+        XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: serverWait))
         app.buttons["Done"].tap()
         app.buttons["Delete this family from the server…"].tap()
         app.buttons["Delete from the server"].tap()
-        XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: wait))
+        XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: serverWait))
         XCTAssertTrue(app.buttons["Join with a code"].exists)
         screenshot("42-deleted-from-server", of: app)
         go(to: "family", in: app)
@@ -1454,6 +1523,6 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(playerTile("jules", in: app).waitForExistence(timeout: wait), "what it had stays")
         XCTAssertFalse(playerTile("riley", in: app).exists, "the family it joined replaced the demo one")
         phonesSection(in: app)
-        XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: wait))
+        XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: serverWait))
     }
 }

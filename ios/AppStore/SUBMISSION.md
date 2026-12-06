@@ -163,7 +163,10 @@ No encryption question should appear; the app already answers it ("no").
   they choose their own when they set the app up.
 
 ```
-DOYOURWORK is a household chore scoreboard. There is no account or sign-in. On one device it never goes online. A family can add more devices: in Settings → Phones, "Add a phone" shows a QR code that another device scans ("Join with a code", or "Join a family" on a new device's first screen). From then on the devices sync through our server, end-to-end encrypted with a key that only travels inside that QR code; the server stores sealed records it can't read. The camera is used only to scan that code.
+DOYOURWORK is a household chore scoreboard. There is no account or sign-in. On one device it never goes online. A family can add more devices: in Settings → Phones, "Add a phone" shows a QR code that another device scans ("Join with a code", or "Join a family" on a new device's first screen). From then on the devices sync through our server, end-to-end encrypted with a key that only travels inside that QR code; the server stores sealed records it can't read. The camera is used only to scan that code, or to take a profile photo when the user asks.
+
+NEW IN 1.8
+Chores can repeat on a schedule. To try it: unlock admin in Settings, open a chore, and under "Repeats" pick "Set days" (tap one or more days) or "Every few days". On a day the chore is due, it sits at the top of the player's list marked "due today"; chores due tomorrow are listed under "Coming up tomorrow". Typing or saying "water the plants every Wednesday" when adding chores sets the schedule too.
 
 NEW IN 1.6
 The two games that used to be built in are now separate apps (Clear the Grid Puzzle and Eat the Prey, both on the App Store). After a card is sent, DOYOURWORK shows a button for each game only if that game is installed; it checks with canOpenURL, using the schemes listed in LSApplicationQueriesSchemes. With neither installed, nothing about games is shown.

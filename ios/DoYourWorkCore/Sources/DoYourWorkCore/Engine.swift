@@ -53,15 +53,17 @@ public enum Engine {
         }
     }
 
-    /// Top a selection up to `cap` minutes: same category as something already picked first,
-    /// then most neglected, then longest. Returns picked ids followed by the added ones.
-    public static func suggestFill(pickedIds: [String], pool: [EnrichedChore], cap: Int = dailyMinutes) -> [String] {
+    /// Top a selection up to `cap` minutes: chores in `due` first, then same category as something
+    /// already picked, then most neglected, then longest. Returns picked ids followed by the added ones.
+    public static func suggestFill(pickedIds: [String], pool: [EnrichedChore], cap: Int = dailyMinutes, due: Set<String> = []) -> [String] {
         var result = pickedIds
         let pickedSet = Set(pickedIds)
         let picked = pool.filter { pickedSet.contains($0.id) }
         let cats = Set(picked.map(\.cat))
         var total = picked.reduce(0) { $0 + $1.currentMinutes }
         let candidates = stableSorted(pool.filter { !pickedSet.contains($0.id) }) { a, b in
+            let ad = due.contains(a.id), bd = due.contains(b.id)
+            if ad != bd { return ad ? .orderedAscending : .orderedDescending }
             let aa = cats.contains(a.cat) ? 1 : 0, bb = cats.contains(b.cat) ? 1 : 0
             if aa != bb { return aa > bb ? .orderedAscending : .orderedDescending }
             if a.neglectDays != b.neglectDays { return a.neglectDays > b.neglectDays ? .orderedAscending : .orderedDescending }
@@ -80,6 +82,58 @@ public enum Engine {
         let ids = Set(chosen.map(\.id))
         let minUnpicked = pool.filter { !ids.contains($0.id) }.map(\.currentMinutes).min() ?? Int.max
         return total >= fullDayMinutes || minUnpicked > dailyMinutes - total
+    }
+
+    // MARK: Schedules
+
+    /// Whether a chore with a schedule is due on `day`: one of its weekdays, or its `everyDays` have
+    /// gone by since anyone in the family last did it (never done counts as due). Not due once
+    /// someone has done it that day (a turned-down try doesn't count). A chore without a schedule is
+    /// never due: it's picked the way it always was.
+    public static func isDue(_ chore: Chore, on day: Date, logs: [ChoreLog], calendar: Calendar) -> Bool {
+        let start = calendar.startOfDay(for: day)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return false }
+        let done = logs.lazy.filter { $0.choreId == chore.id && $0.status != Status.rejected && $0.timestamp < end }
+            .map(\.timestamp).max()
+        if let done, done >= start { return false }
+        if let days = chore.weekdays, !days.isEmpty {
+            return days.contains(calendar.component(.weekday, from: start))
+        }
+        guard let every = chore.everyDays, every > 0 else { return false }
+        guard let done, let next = calendar.date(byAdding: .day, value: every, to: calendar.startOfDay(for: done)) else { return true }
+        return start >= next
+    }
+
+    /// The ids of the chores due on `day`.
+    public static func dueIds(pool: [Chore], on day: Date, logs: [ChoreLog], calendar: Calendar) -> Set<String> {
+        Set(pool.filter { isDue($0, on: day, logs: logs, calendar: calendar) }.map(\.id))
+    }
+
+    /// The chores that come due tomorrow, for a look ahead: ones already due today are left out,
+    /// since they're on today's list.
+    public static func dueTomorrow(pool: [Chore], logs: [ChoreLog], now: Date, calendar: Calendar) -> [Chore] {
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) else { return [] }
+        let today = dueIds(pool: pool, on: now, logs: logs, calendar: calendar)
+        return pool.filter { !today.contains($0.id) && isDue($0, on: tomorrow, logs: logs, calendar: calendar) }
+    }
+
+    /// The picker list with the chores due today moved to the top, each part keeping its order.
+    public static func dueFirst(_ pool: [EnrichedChore], due: Set<String>) -> [EnrichedChore] {
+        pool.filter { due.contains($0.id) } + pool.filter { !due.contains($0.id) }
+    }
+
+    /// How a schedule reads: "Every Wednesday", "Mondays and Thursdays", "Every 3 days". Nil for none.
+    public static func scheduleText(_ chore: Chore) -> String? {
+        let names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        if let days = chore.weekdays, !days.isEmpty {
+            let sorted = Array(Set(days.filter { (1...7).contains($0) })).sorted()
+            if sorted.count == 7 { return "Every day" }
+            if sorted.count == 1 { return "Every \(names[sorted[0] - 1])" }
+            let plural = sorted.map { names[$0 - 1] + "s" }
+            return plural.dropLast().joined(separator: ", ") + " and " + plural.last!
+        }
+        guard let every = chore.everyDays, every > 0 else { return nil }
+        return every == 1 ? "Every day" : every == 7 ? "Every week" : "Every \(every) days"
     }
 
     // MARK: XP / rank / streak

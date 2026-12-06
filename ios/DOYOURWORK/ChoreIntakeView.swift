@@ -21,6 +21,8 @@ struct ChoreIntakeView: View {
         let id: String
         var name: String
         var minutes: Int
+        /// How often it was said to come round, if it was ("every wednesday"). Changed later in the chore's editor.
+        var schedule = ChoreIntake.Schedule()
         var on = true
     }
 
@@ -33,7 +35,7 @@ struct ChoreIntakeView: View {
     // MARK: Writing
 
     @ViewBuilder private var write: some View {
-        Text("List the chores in your home, in your own words. Type them, or tap the mic on the keyboard and say them.")
+        Text("List the chores in your home, in your own words, and how often if they repeat (\"water the plants every Wednesday\"). Type them, or tap the mic on the keyboard and say them.")
             .font(.app(.callout)).foregroundStyle(.secondary)
         TextEditor(text: $text)
             .focused($writing)
@@ -50,11 +52,13 @@ struct ChoreIntakeView: View {
         TermButton(label: "Sort into chores", enabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
             fb.fill()
             writing = false
-            found = ChoreIntake.parse(text, existing: existing).map { Found(id: $0.id, name: $0.name, minutes: $0.tiers[0]) }
+            found = ChoreIntake.parse(text, existing: existing).map {
+                Found(id: $0.id, name: $0.name, minutes: $0.tiers[0], schedule: ChoreIntake.Schedule(weekdays: $0.weekdays, everyDays: $0.everyDays))
+            }
         }
         Text(store.isLinked
-             ? "Sorted on this device. Only the chores you add are shared with the family's phones."
-             : "Sorted on this device. Nothing you write or say here is sent anywhere by this app.")
+             ? "Your list is turned into chores right here on this device. Only the chores you add are shared with your family."
+             : "Your list is turned into chores right here on this device. Nothing you type or say leaves it.")
             .font(.app(.caption2)).foregroundStyle(.secondary)
     }
 
@@ -84,18 +88,28 @@ struct ChoreIntakeView: View {
                         .fixedSize()
                         .opacity(items[i].on ? 1 : 0.4)
                 }
+                if let when = Self.scheduleText(items[i].schedule) {
+                    Text(when).font(.app(.footnote)).foregroundStyle(.secondary).padding(.leading, 46)
+                        .opacity(items[i].on ? 1 : 0.4)
+                }
                 Divider()
             }
         }
         TermButton(label: chosen.isEmpty ? "Nothing to add" : "Add \(chosen.count) chore\(chosen.count == 1 ? "" : "s")", enabled: !chosen.isEmpty) {
             var ids = Set(existing.map(\.id))
             let chores = chosen.map { item -> Chore in
-                let chore = ChoreIntake.make(name: item.name, minutes: item.minutes, takenIds: ids)
+                var chore = ChoreIntake.make(name: item.name, minutes: item.minutes, takenIds: ids)
+                chore.weekdays = item.schedule.weekdays
+                chore.everyDays = item.schedule.everyDays
                 ids.insert(chore.id)
                 return chore
             }
             onDone(chores)
         }
         OutlineButton(label: "Write some more") { fb.tap(); found = nil }
+    }
+
+    private static func scheduleText(_ s: ChoreIntake.Schedule) -> String? {
+        Engine.scheduleText(Chore(id: "", name: "", cat: "", pts: 0, tiers: [], tierDays: [], weekdays: s.weekdays, everyDays: s.everyDays))
     }
 }

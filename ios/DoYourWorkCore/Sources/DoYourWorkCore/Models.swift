@@ -50,9 +50,20 @@ public struct Chore: Codable, Identifiable, Hashable {
     public let pts: Int
     public let tiers: [Int]
     public let tierDays: [Int]
-    public init(id: String, name: String, cat: String, pts: Int, tiers: [Int], tierDays: [Int]) {
+    /// The days of the week it's due, 1 Sunday to 7 Saturday (as `Calendar` counts them). Nil or
+    /// empty for none. Takes the place of `everyDays` when both are set. See `Engine.isDue`.
+    public var weekdays: [Int]?
+    /// Due again this many days after anyone in the family last did it. Nil for no repeat.
+    /// Older saves and older versions of the app don't have either, and treat the chore as any day.
+    public var everyDays: Int?
+    public init(id: String, name: String, cat: String, pts: Int, tiers: [Int], tierDays: [Int],
+                weekdays: [Int]? = nil, everyDays: Int? = nil) {
         self.id = id; self.name = name; self.cat = cat; self.pts = pts; self.tiers = tiers; self.tierDays = tierDays
+        self.weekdays = weekdays; self.everyDays = everyDays
     }
+
+    /// Whether it repeats on a schedule at all.
+    public var hasSchedule: Bool { !(weekdays ?? []).isEmpty || (everyDays ?? 0) > 0 }
 }
 
 public enum Status {

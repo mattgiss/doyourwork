@@ -30,13 +30,16 @@ struct PlayerView: View {
         // A rejected chore isn't — it can be done again.
         // One chore, one person, per day: what the other players have in today.
         let others = store.takenByOthers(player.id)
+        // Chores on a schedule that are due today go to the top of the picker, marked.
+        let due = store.dueToday
+        let tomorrow = store.dueTomorrow
         let taken = Engine.standingToday(statusToday).union((card?.choreIds ?? []).filter { statusToday[$0] == nil }).union(others.keys)
         // Picking (a day's card, or a bonus round): the chores to pick from. Its minutes and buttons
         // sit in the card at the top, the chores fill the rest.
         let picking: (pool: [EnrichedChore], bonus: Bool)? =
             daring && canDare ? nil
-            : card == nil ? (store.pickable(player.id).filter { others[$0.id] == nil }, false)
-            : bonusPicking ? (store.pickable(player.id).filter { !taken.contains($0.id) }, true)
+            : card == nil ? (Engine.dueFirst(store.pickable(player.id).filter { others[$0.id] == nil }, due: due), false)
+            : bonusPicking ? (Engine.dueFirst(store.pickable(player.id).filter { !taken.contains($0.id) }, due: due), true)
             : nil
         VStack(spacing: 0) {
             // Who this is: their face, name and this week's points, then their version and streak,
@@ -100,7 +103,7 @@ struct PlayerView: View {
                 }
                 CompactStats(rank: store.rank(player.id), streak: store.streak(player.id))
                 if let picking {
-                    PickerControls(playerId: player.id, pool: picking.pool, bonus: picking.bonus) { chosen in
+                    PickerControls(playerId: player.id, pool: picking.pool, bonus: picking.bonus, due: due) { chosen in
                         if picking.bonus { store.logBonus(player, chosen); fb.submit(); bonusPicking = false }
                         else { store.lockIn(player, chosen); fb.lockIn() }
                     }
@@ -115,13 +118,13 @@ struct PlayerView: View {
                 DarePicker(target: player) { daring = false }
             } else if let card {
                 if bonusPicking, let picking {
-                    PickerView(playerId: player.id, pool: picking.pool, bonus: true)
+                    PickerView(playerId: player.id, pool: picking.pool, bonus: true, due: due)
                 } else {
-                    CardRunView(player: player, card: card, todays: todays, others: others,
+                    CardRunView(player: player, card: card, todays: todays, others: others, tomorrow: tomorrow,
                                 bonusLeft: store.pool.filter { !taken.contains($0.id) }.count) { bonusPicking = true }
                 }
             } else {
-                PickerView(playerId: player.id, pool: picking?.pool ?? [], bonus: false,
+                PickerView(playerId: player.id, pool: picking?.pool ?? [], bonus: false, due: due, tomorrow: tomorrow,
                            notes: (store.rejectedToday(player.id) ? ["Today's earlier chores were turned down, so let's build a new card."] : [])
                                + (others.isEmpty ? [] : ["Someone else already has \(others.count == 1 ? "one" : "\(others.count)") of today's chores."]))
             }
@@ -148,6 +151,10 @@ private struct PickerView: View {
     let playerId: String
     let pool: [EnrichedChore]
     let bonus: Bool
+    /// Chores due today, marked on their tiles.
+    var due: Set<String> = []
+    /// Chores coming due tomorrow, listed under the tiles.
+    var tomorrow: [Chore] = []
     /// Shown above the list when there's something the player should know before picking.
     var notes: [String] = []
     /// Half-picked cards live in the store, so they outlive this view being rebuilt (an iPad
@@ -172,7 +179,7 @@ private struct PickerView: View {
                     ForEach(Array(pool.enumerated()), id: \.element.id) { i, c in
                         let isPicked = picked.contains(c.id)
                         ChoreTile(name: c.name, minutes: c.currentMinutes, escalLevel: c.escalLevel, checked: isPicked,
-                                  index: i, count: pool.count, picking: true) {
+                                  index: i, count: pool.count, picking: true, due: due.contains(c.id)) {
                             if isPicked { fb.tick(false); picked.removeAll { $0 == c.id } }
                             else if c.currentMinutes <= remaining { fb.tick(true); picked.append(c.id) }
                             else { fb.error() }
@@ -180,6 +187,7 @@ private struct PickerView: View {
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 16)
+                TomorrowStrip(chores: tomorrow)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -195,6 +203,8 @@ private struct PickerControls: View {
     let playerId: String
     let pool: [EnrichedChore]
     let bonus: Bool
+    /// Chores due today: "Suggest a card" puts them in first.
+    var due: Set<String> = []
     let onConfirm: ([EnrichedChore]) -> Void
     private var draftKey: String { "\(playerId)|\(bonus)" }
     private var picked: [String] {
@@ -225,7 +235,7 @@ private struct PickerControls: View {
                 if !bonus {
                     Button {
                         fb.fill()
-                        picked = Engine.suggestFill(pickedIds: picked, pool: pool)
+                        picked = Engine.suggestFill(pickedIds: picked, pool: pool, due: due)
                     } label: {
                         Text(chosen.isEmpty ? "Suggest a card" : "Fill it up")
                             .font(.app(.callout)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.7)
@@ -261,6 +271,8 @@ private struct CardRunView: View {
     let todays: [ChoreLog]
     /// Chores another player has in today: chore id → their name.
     let others: [String: String]
+    /// Chores coming due tomorrow, listed under today's.
+    var tomorrow: [Chore] = []
     let bonusLeft: Int
     let onBonus: () -> Void
     @State private var totalHeight: CGFloat = 0
@@ -335,6 +347,7 @@ private struct CardRunView: View {
                         }
                         .padding(.horizontal, 16)
                     }
+                    TomorrowStrip(chores: tomorrow)
                     // On a short screen (an iPhone Duo folded or open) the chores would get a strip of
                     // their own, so what sits under them scrolls with them instead.
                     if footerInline { foot.padding(.top, 8) }
