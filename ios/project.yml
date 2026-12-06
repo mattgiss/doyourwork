@@ -48,7 +48,7 @@ targets:
         # Kept from the app's first name: changing it would make a new app, and installed phones
         # would stop getting updates.
         PRODUCT_BUNDLE_IDENTIFIER: com.gyattchores.app
-        MARKETING_VERSION: "1.8"
+        MARKETING_VERSION: "1.9"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"   # iPhone and iPad
@@ -95,7 +95,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gyattchores.app.widgets
-        MARKETING_VERSION: "1.8"
+        MARKETING_VERSION: "1.9"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -126,7 +126,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gyattchores.app.notifications
-        MARKETING_VERSION: "1.8"
+        MARKETING_VERSION: "1.9"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
