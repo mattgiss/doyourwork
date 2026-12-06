@@ -1402,7 +1402,9 @@ final class DOYOURWORKUITests: XCTestCase {
         tapOnceThere(app.buttons["Done"])
         XCTAssertTrue(label(startingWith: "This phone · joined", in: app).waitForExistence(timeout: wait))
         go(to: "family", in: app)
-        let riley = app.buttons.matching(NSPredicate(format: "label == 'riley' AND NOT (identifier BEGINSWITH 'tile-')")).firstMatch
+        // Not the family tile, and not settings' "Whose profile?" tile (choose-), which can still
+        // be in the tree off screen: picking that one sends reveal dragging after it.
+        let riley = app.buttons.matching(NSPredicate(format: "label == 'riley' AND NOT (identifier BEGINSWITH 'tile-') AND NOT (identifier BEGINSWITH 'choose-')")).firstMatch
         // The family page leaves room for "Whose phone is this?" under the tiles, so it needs no
         // scrolling, but the card can still be coming in. Wait for it: dragging the page that early
         // can land as a tap on the "Add a person" tile, and every drag after goes into its sheet.
