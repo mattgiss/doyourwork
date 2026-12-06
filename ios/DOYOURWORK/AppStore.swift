@@ -246,6 +246,8 @@ final class AppStore: ObservableObject {
     }
     /// Chores on a schedule that are due today and nobody has done yet.
     var dueToday: Set<String> { Engine.dueIds(pool: pool, on: Date(), logs: logs, calendar: calendar) }
+    /// Today's chore of the day: double points to whoever does it. The same on every phone.
+    var choreOfTheDay: String? { Engine.choreOfTheDay(pool: pool, on: Date(), logs: logs, calendar: calendar) }
     /// Chores on a schedule that come due tomorrow (not counting ones already due today).
     var dueTomorrow: [Chore] { Engine.dueTomorrow(pool: pool, logs: logs, now: Date(), calendar: calendar) }
     /// Chore XP plus XP from settled dares.
@@ -328,10 +330,14 @@ final class AppStore: ObservableObject {
         logsChanged()
     }
 
+    /// The chore of the day is worth double. (`parentPick` doubled points once too; it's never set
+    /// any more, and the two never add up to more than double.)
     private func newLog(_ player: Player, _ choreId: String, _ minutes: Int) -> ChoreLog? {
         guard let c = poolById[choreId] else { return nil }
+        let special = choreOfTheDay == c.id
         return ChoreLog(playerId: player.id, playerName: player.name, choreId: c.id, choreName: c.name,
-                        points: c.pts, minutes: minutes, status: Status.pending, timestamp: Date())
+                        points: Engine.logPoints(c, choreOfDay: special), minutes: minutes, status: Status.pending, timestamp: Date(),
+                        choreOfDay: special)
     }
 
     // MARK: Admin: unlocking

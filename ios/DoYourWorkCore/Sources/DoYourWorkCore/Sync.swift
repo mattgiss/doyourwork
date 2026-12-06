@@ -6,9 +6,13 @@ public struct RemoteLog: Sendable {
     public let points: Int, status: String, createdAt: Date
     /// Relay records carry it; `simple_logs` rows don't.
     public let minutes: Int?
-    public init(id: String, playerId: String, playerName: String, choreId: String, choreName: String, points: Int, status: String, createdAt: Date, minutes: Int? = nil) {
+    /// It was the chore of the day. Only newer relay records carry it.
+    public let choreOfDay: Bool
+    public init(id: String, playerId: String, playerName: String, choreId: String, choreName: String, points: Int, status: String, createdAt: Date,
+                minutes: Int? = nil, choreOfDay: Bool = false) {
         self.id = id; self.playerId = playerId; self.playerName = playerName; self.choreId = choreId
         self.choreName = choreName; self.points = points; self.status = status; self.createdAt = createdAt; self.minutes = minutes
+        self.choreOfDay = choreOfDay
     }
 }
 
@@ -55,7 +59,8 @@ public enum LogSync {
                 if !work[i].statusDirty && work[i].status != r.status { work[i].status = r.status }
             } else {
                 work.append(ChoreLog(id: "r_\(r.id)", remoteId: r.id, playerId: r.playerId, playerName: r.playerName, choreId: r.choreId,
-                                     choreName: r.choreName, points: r.points, minutes: r.minutes, status: r.status, timestamp: r.createdAt))
+                                     choreName: r.choreName, points: r.points, minutes: r.minutes, status: r.status, timestamp: r.createdAt,
+                                     choreOfDay: r.choreOfDay))
             }
         }
         return work

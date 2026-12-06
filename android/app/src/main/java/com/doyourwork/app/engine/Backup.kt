@@ -45,6 +45,8 @@ data class BackupFile(
         val id: String, val remoteId: String? = null, val playerId: String, val playerName: String,
         val choreId: String, val choreName: String, val points: Int, val minutes: Int? = null,
         val status: String, val timestamp: Long, val parentPick: Boolean = false,
+        /** Only written when true. Absent from backups made before the chore of the day. */
+        val choreOfDay: Boolean? = null,
     )
 
     @Serializable data class BDare(val from: String, val target: String, val choreId: String, val day: String)
@@ -116,7 +118,7 @@ object Backup {
         chores = pool, choreAdded = family.choreAdded, memberJoined = family.memberJoined,
         nextPlayerId = family.nextPlayerId,
         logs = logs.map { BackupFile.Log(it.id, it.remoteId, it.playerId, it.playerName, it.choreId, it.choreName,
-            it.points, it.minutes, it.status, it.timestamp, it.parentPick) },
+            it.points, it.minutes, it.status, it.timestamp, it.parentPick, if (it.choreOfDay) true else null) },
         dares = dares.map { BackupFile.BDare(it.from, it.target, it.choreId, it.day) },
     )
 
@@ -135,7 +137,7 @@ object Backup {
             nextPlayerId = maxOf(b.nextPlayerId, (ids.maxOrNull() ?: 0) + 1),
         )
         val logs = b.logs.map { ChoreLog(it.id, null, it.playerId, it.playerName, it.choreId, it.choreName,
-            it.points, it.minutes, it.status, it.timestamp, it.parentPick) }
+            it.points, it.minutes, it.status, it.timestamp, it.parentPick, choreOfDay = it.choreOfDay == true) }
         // Dares come along: the public app makes none, but the points the settled ones earned still count.
         val dares = b.dares.map { Dare(it.from, it.target, it.choreId, it.day) }
         return Replaced(family, logs, dares, RestoreCounts(b.players, b.chores.size, logs.size))
@@ -212,7 +214,7 @@ object Backup {
             val cid = choreMap[l.choreId] ?: l.choreId
             if (!haveDay.add(Triple(pid, cid, Engine.dayOf(l.timestamp, zone)))) continue
             newLogs += ChoreLog(UUID.randomUUID().toString(), null, pid, names.getValue(pid), cid, l.choreName,
-                l.points, l.minutes, l.status, l.timestamp, l.parentPick)
+                l.points, l.minutes, l.status, l.timestamp, l.parentPick, choreOfDay = l.choreOfDay == true)
         }
 
         val merged = family.copy(

@@ -129,6 +129,8 @@ class Relay(
     internal data class LogPayload(
         val id: String, val playerId: String, val playerName: String, val choreId: String, val choreName: String,
         val points: Int, val minutes: Int? = null, val status: String, /** Epoch millis. */ val timestamp: Long,
+        /** Only there when true, so older versions see the record they always did (they skip keys they don't know). */
+        val choreOfDay: Boolean? = null,
     )
 
     @Serializable
@@ -138,7 +140,8 @@ class Relay(
     )
 
     private fun sealLog(log: ChoreLog, rowId: String): Record {
-        val p = LogPayload(rowId, log.playerId, log.playerName, log.choreId, log.choreName, log.points, log.minutes, log.status, log.timestamp)
+        val p = LogPayload(rowId, log.playerId, log.playerName, log.choreId, log.choreName, log.points, log.minutes, log.status, log.timestamp,
+            choreOfDay = if (log.choreOfDay) true else null)
         return Record(household, "log", rowId, keys.seal(json.encodeToString(p).toByteArray(), "log", rowId), now())
     }
 
@@ -146,7 +149,7 @@ class Relay(
     override fun insert(log: ChoreLog): RemoteLog {
         val rowId = log.remoteId ?: log.id
         rest("POST", "records?on_conflict=household_id,kind,row_id", json.encodeToString(listOf(sealLog(log, rowId))), "resolution=merge-duplicates,return=minimal")
-        return RemoteLog(rowId, log.playerId, log.playerName, log.choreId, log.choreName, log.points, log.status, log.timestamp, log.minutes)
+        return RemoteLog(rowId, log.playerId, log.playerName, log.choreId, log.choreName, log.points, log.status, log.timestamp, log.minutes, log.choreOfDay)
     }
 
     override fun updateStatus(log: ChoreLog): Boolean {
@@ -162,7 +165,7 @@ class Relay(
         val logs = pull("log").mapNotNull { r ->
             val p = try { json.decodeFromString<LogPayload>(String(keys.open(r.ciphertext, "log", r.rowId), Charsets.UTF_8)) } catch (e: Exception) { null }
             if (p == null || p.id != r.rowId) { bad++; null }
-            else RemoteLog(r.rowId, p.playerId, p.playerName, p.choreId, p.choreName, p.points, p.status, p.timestamp, p.minutes)
+            else RemoteLog(r.rowId, p.playerId, p.playerName, p.choreId, p.choreName, p.points, p.status, p.timestamp, p.minutes, p.choreOfDay == true)
         }
         unreadable = bad
         return logs

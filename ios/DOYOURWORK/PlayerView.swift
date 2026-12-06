@@ -32,14 +32,16 @@ struct PlayerView: View {
         let others = store.takenByOthers(player.id)
         // Chores on a schedule that are due today go to the top of the picker, marked.
         let due = store.dueToday
+        // Above those, starred: the chore of the day, worth double.
+        let special = store.choreOfTheDay
         let tomorrow = store.dueTomorrow
         let taken = Engine.standingToday(statusToday).union((card?.choreIds ?? []).filter { statusToday[$0] == nil }).union(others.keys)
         // Picking (a day's card, or a bonus round): the chores to pick from. Its minutes and buttons
         // sit in the card at the top, the chores fill the rest.
         let picking: (pool: [EnrichedChore], bonus: Bool)? =
             daring && canDare ? nil
-            : card == nil ? (Engine.dueFirst(store.pickable(player.id).filter { others[$0.id] == nil }, due: due), false)
-            : bonusPicking ? (Engine.dueFirst(store.pickable(player.id).filter { !taken.contains($0.id) }, due: due), true)
+            : card == nil ? (Engine.choreOfDayFirst(Engine.dueFirst(store.pickable(player.id).filter { others[$0.id] == nil }, due: due), choreOfDay: special), false)
+            : bonusPicking ? (Engine.choreOfDayFirst(Engine.dueFirst(store.pickable(player.id).filter { !taken.contains($0.id) }, due: due), choreOfDay: special), true)
             : nil
         VStack(spacing: 0) {
             // Who this is: their face, name and this week's points, then their version and streak,
@@ -118,13 +120,13 @@ struct PlayerView: View {
                 DarePicker(target: player) { daring = false }
             } else if let card {
                 if bonusPicking, let picking {
-                    PickerView(playerId: player.id, pool: picking.pool, bonus: true, due: due)
+                    PickerView(playerId: player.id, pool: picking.pool, bonus: true, due: due, choreOfDay: special)
                 } else {
                     CardRunView(player: player, card: card, todays: todays, others: others, tomorrow: tomorrow,
                                 bonusLeft: store.pool.filter { !taken.contains($0.id) }.count) { bonusPicking = true }
                 }
             } else {
-                PickerView(playerId: player.id, pool: picking?.pool ?? [], bonus: false, due: due, tomorrow: tomorrow,
+                PickerView(playerId: player.id, pool: picking?.pool ?? [], bonus: false, due: due, choreOfDay: special, tomorrow: tomorrow,
                            notes: (store.rejectedToday(player.id) ? ["Today's earlier chores were turned down, so let's build a new card."] : [])
                                + (others.isEmpty ? [] : ["Someone else already has \(others.count == 1 ? "one" : "\(others.count)") of today's chores."]))
             }
@@ -153,6 +155,8 @@ private struct PickerView: View {
     let bonus: Bool
     /// Chores due today, marked on their tiles.
     var due: Set<String> = []
+    /// Today's chore of the day, starred on its tile.
+    var choreOfDay: String? = nil
     /// Chores coming due tomorrow, listed under the tiles.
     var tomorrow: [Chore] = []
     /// Shown above the list when there's something the player should know before picking.
@@ -179,7 +183,8 @@ private struct PickerView: View {
                     ForEach(Array(pool.enumerated()), id: \.element.id) { i, c in
                         let isPicked = picked.contains(c.id)
                         ChoreTile(name: c.name, minutes: c.currentMinutes, escalLevel: c.escalLevel, checked: isPicked,
-                                  index: i, count: pool.count, picking: true, due: due.contains(c.id)) {
+                                  index: i, count: pool.count, picking: true, due: due.contains(c.id),
+                                  choreOfDay: c.id == choreOfDay) {
                             if isPicked { fb.tick(false); picked.removeAll { $0 == c.id } }
                             else if c.currentMinutes <= remaining { fb.tick(true); picked.append(c.id) }
                             else { fb.error() }
