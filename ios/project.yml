@@ -24,6 +24,7 @@ targets:
     dependencies:
       - package: DoYourWorkCore
       - target: DOYOURWORKWidgets
+      - target: DOYOURWORKNotifications
     # The game apps' URL schemes, so GameApp can see whether each is installed (canOpenURL). The
     # rest of the Info.plist comes from the INFOPLIST_KEY_ settings below.
     info:
@@ -32,11 +33,16 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationQueriesSchemes: [cleargrid, eattheprey]
-    # The App Group is where the app leaves the widgets' snapshot (WidgetBridge.swift).
+        # A push that only brings a new count for the app icon wakes the app (PushCenter.swift).
+        UIBackgroundModes: [remote-notification]
+    # The App Group is where the app leaves the widgets' snapshot (WidgetBridge.swift), and the
+    # keys the notification extension opens pushes with (PushKeychain). Push notifications come
+    # from Apple's sandbox in debug builds; exporting for TestFlight or the App Store switches it.
     entitlements:
       path: DOYOURWORK/DOYOURWORK.entitlements
       properties:
         com.apple.security.application-groups: [group.com.gyattchores.app]
+        aps-environment: development
     settings:
       base:
         # Kept from the app's first name: changing it would make a new app, and installed phones
@@ -89,6 +95,37 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gyattchores.app.widgets
+        MARKETING_VERSION: "1.8"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: R2Z257C2EH
+        SKIP_INSTALL: YES
+  # Opens pushes from the family's other phones before they show (NotificationService.swift).
+  DOYOURWORKNotifications:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DOYOURWORKNotifications
+    dependencies:
+      - package: DoYourWorkCore
+    info:
+      path: DOYOURWORKNotifications/Info.plist
+      properties:
+        CFBundleDisplayName: DOYOURWORK
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    entitlements:
+      path: DOYOURWORKNotifications/DOYOURWORKNotifications.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.gyattchores.app]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gyattchores.app.notifications
         MARKETING_VERSION: "1.8"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"

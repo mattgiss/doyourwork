@@ -202,14 +202,38 @@ class Relay(
         }
     }
 
+    // ─── Push (docs/design/approval-push.md) ────────────────────────────────
+
+    @Serializable private data class PushTokenArgs(
+        @SerialName("p_household") val household: String, @SerialName("p_platform") val platform: String,
+        @SerialName("p_token") val token: String?, @SerialName("p_sandbox") val sandbox: Boolean, @SerialName("p_tags") val tags: List<String>,
+    )
+
+    /** This phone's push token and who it's for ([Push.tags]), or a null token to stop pushes here. */
+    fun setPushToken(platform: String, token: String?, sandbox: Boolean, tags: List<String>) {
+        rest("POST", "rpc/set_push_token", Json.encodeToString(PushTokenArgs.serializer(), PushTokenArgs(household, platform, token, sandbox, tags)),
+            "return=minimal")
+    }
+
+    @Serializable private data class PushBody(val household: String, val tags: List<String>, val sealed: String, val kind: String, val thread: String? = null)
+
+    /** Seals [message] with the family key and asks the server to pass it to the family's other phones with any of [tags]. */
+    fun push(message: PushMessage, tags: List<String>, thread: String? = null) {
+        val body = PushBody(household, tags, Push.seal(message, keys), if (message.isAlert) "alert" else "badge", thread)
+        authed("POST", "/functions/v1/push", json.encodeToString(PushBody.serializer(), body), null)
+    }
+
     private fun rpc(name: String, args: Map<String, String>): String =
         rest("POST", "rpc/$name", json.encodeToString(args), "return=representation")
 
     /** Signs in if needed, and on a 401 refreshes the session once and tries again. */
-    private fun rest(method: String, path: String, body: String? = null, prefer: String? = null): String {
+    private fun rest(method: String, path: String, body: String? = null, prefer: String? = null): String =
+        authed(method, "/rest/v1/$path", body, prefer)
+
+    private fun authed(method: String, path: String, body: String?, prefer: String?): String {
         var s = session()
         repeat(2) { attempt ->
-            val (code, text) = send(method, "/rest/v1/$path", body, s.accessToken, prefer)
+            val (code, text) = send(method, path, body, s.accessToken, prefer)
             if (code in 200..299) return text.ifBlank { "[]" }
             if (code == 401 && attempt == 0) s = refresh(s) else throw HttpStatusException(code, text)
         }

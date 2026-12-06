@@ -128,6 +128,26 @@ public actor RelayClient: LogAPI, StateAPI {
         _ = try await rpc("delete_household", ["p_household": household])
     }
 
+    // MARK: Push (docs/design/approval-push.md)
+
+    /// This phone's push token and who it's for (`Push.tags`), or a nil token to stop pushes here.
+    /// `platform` is "apns" or "fcm"; `sandbox` is true for debug iPhone builds.
+    public func setPushToken(platform: String, token: String?, sandbox: Bool, tags: [String]) async throws {
+        struct Args: Encodable { let p_household: String, p_platform: String, p_token: String?, p_sandbox: Bool, p_tags: [String] }
+        _ = try await rest("POST", "rpc/set_push_token",
+                           body: Args(p_household: household, p_platform: platform, p_token: token, p_sandbox: sandbox, p_tags: tags),
+                           prefer: "return=minimal")
+    }
+
+    /// Seals `message` with the family key and asks the server to pass it to the family's other
+    /// phones that have any of `tags`. `thread` groups a player's notifications on iPhone.
+    public func push(_ message: PushMessage, to tags: [String], thread: String? = nil) async throws {
+        struct Body: Encodable { let household: String, tags: [String], sealed: String, kind: String, thread: String? }
+        let body = Body(household: household, tags: tags, sealed: try Push.seal(message, keys),
+                        kind: message.isAlert ? "alert" : "badge", thread: thread)
+        _ = try await authed("POST", "/functions/v1/push", body: try JSONEncoder().encode(body), prefer: nil)
+    }
+
     // MARK: LogAPI
 
     struct LogPayload: Codable {
