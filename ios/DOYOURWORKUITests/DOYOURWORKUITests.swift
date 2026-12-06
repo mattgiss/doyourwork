@@ -894,6 +894,8 @@ final class DOYOURWORKUITests: XCTestCase {
         screenshot("30-admin-this-phone", of: app)
         erase.tap()
         let confirm = app.buttons["Erase players, chores and points"]
+        // The slow iPad simulator in CI can lose a tap right after the scroll: tap once more.
+        if !confirm.waitForExistence(timeout: wait / 2), erase.isHittable { erase.tap() }
         XCTAssertTrue(confirm.waitForExistence(timeout: wait))
         confirm.tap()
 
