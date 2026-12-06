@@ -15,6 +15,9 @@ import XCTest
 /// admin, code 2468; riley and sam play); `-demoData` adds a made-up month of chores on top.
 final class DOYOURWORKUITests: XCTestCase {
     private let wait: TimeInterval = 20
+    /// For steps that wait on the sync server (making a join code, deleting the family there):
+    /// the slow CI runners can take well over `wait` to hear back.
+    private let serverWait: TimeInterval = 60
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     override func setUp() {
@@ -1357,7 +1360,7 @@ final class DOYOURWORKUITests: XCTestCase {
         phonesSection(in: app)
         XCTAssertTrue(app.buttons["Join with a code"].exists, "a phone that isn't linked can join a family")
         app.buttons["Add a phone"].tap()
-        XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: wait), "a QR code to scan")
+        XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: serverWait), "a QR code to scan")
         XCTAssertTrue(label(startingWith: "Expires in", in: app).exists)
         screenshot("40-add-a-phone", of: app)
         app.buttons["Done"].tap()
@@ -1462,11 +1465,11 @@ final class DOYOURWORKUITests: XCTestCase {
         let app = launch(["-resetData", "-demoFamily"])
         phonesSection(in: app)
         app.buttons["Add a phone"].tap()
-        XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: wait))
+        XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: serverWait))
         app.buttons["Done"].tap()
         app.buttons["Delete this family from the server…"].tap()
         app.buttons["Delete from the server"].tap()
-        XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: wait))
+        XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: serverWait))
         XCTAssertTrue(app.buttons["Join with a code"].exists)
         screenshot("42-deleted-from-server", of: app)
         go(to: "family", in: app)
@@ -1509,6 +1512,6 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(playerTile("jules", in: app).waitForExistence(timeout: wait), "what it had stays")
         XCTAssertFalse(playerTile("riley", in: app).exists, "the family it joined replaced the demo one")
         phonesSection(in: app)
-        XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: wait))
+        XCTAssertTrue(label(startingWith: "The family is only on this phone.", in: app).waitForExistence(timeout: serverWait))
     }
 }
