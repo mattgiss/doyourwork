@@ -128,6 +128,26 @@ public actor RelayClient: LogAPI, StateAPI {
         _ = try await rpc("delete_household", ["p_household": household])
     }
 
+    // MARK: Push (docs/design/approval-push.md)
+
+    /// This phone's push token and who it's for (`Push.tags`), or a nil token to stop pushes here.
+    /// `platform` is "apns" or "fcm"; `sandbox` is true for debug iPhone builds.
+    public func setPushToken(platform: String, token: String?, sandbox: Bool, tags: [String]) async throws {
+        struct Args: Encodable { let p_household: String, p_platform: String, p_token: String?, p_sandbox: Bool, p_tags: [String] }
+        _ = try await rest("POST", "rpc/set_push_token",
+                           body: Args(p_household: household, p_platform: platform, p_token: token, p_sandbox: sandbox, p_tags: tags),
+                           prefer: "return=minimal")
+    }
+
+    /// Seals `message` with the family key and asks the server to pass it to the family's other
+    /// phones that have any of `tags`. `thread` groups a player's notifications on iPhone.
+    public func push(_ message: PushMessage, to tags: [String], thread: String? = nil) async throws {
+        struct Body: Encodable { let household: String, tags: [String], sealed: String, kind: String, thread: String? }
+        let body = Body(household: household, tags: tags, sealed: try Push.seal(message, keys),
+                        kind: message.isAlert ? "alert" : "badge", thread: thread)
+        _ = try await authed("POST", "/functions/v1/push", body: try JSONEncoder().encode(body), prefer: nil)
+    }
+
     // MARK: LogAPI
 
     struct LogPayload: Codable {
@@ -135,12 +155,16 @@ public actor RelayClient: LogAPI, StateAPI {
         let points: Int, minutes: Int?, status: String
         /// Milliseconds since 1970.
         let timestamp: Int64
+        /// Only there when true, so older versions see the record they always did (they skip keys
+        /// they don't know).
+        var choreOfDay: Bool? = nil
     }
 
     private func sealLog(_ log: ChoreLog, rowId: String) throws -> Record {
         let ms = Int64((log.timestamp.timeIntervalSince1970 * 1000).rounded())
         let p = LogPayload(id: rowId, playerId: log.playerId, playerName: log.playerName, choreId: log.choreId, choreName: log.choreName,
-                           points: log.points, minutes: log.minutes, status: log.status, timestamp: ms)
+                           points: log.points, minutes: log.minutes, status: log.status, timestamp: ms,
+                           choreOfDay: log.choreOfDay ? true : nil)
         return Record(household_id: household, kind: "log", row_id: rowId,
                       ciphertext: try keys.seal(JSONEncoder().encode(p), kind: "log", rowId: rowId), client_updated_at: Int64(now().timeIntervalSince1970 * 1000))
     }
@@ -151,7 +175,7 @@ public actor RelayClient: LogAPI, StateAPI {
         _ = try await rest("POST", "records?on_conflict=household_id,kind,row_id", body: [try sealLog(log, rowId: rowId)],
                            prefer: "resolution=merge-duplicates,return=minimal")
         return RemoteLog(id: rowId, playerId: log.playerId, playerName: log.playerName, choreId: log.choreId, choreName: log.choreName,
-                         points: log.points, status: log.status, createdAt: log.timestamp, minutes: log.minutes)
+                         points: log.points, status: log.status, createdAt: log.timestamp, minutes: log.minutes, choreOfDay: log.choreOfDay)
     }
 
     public func updateStatus(_ log: ChoreLog) async throws -> Bool {
@@ -169,7 +193,8 @@ public actor RelayClient: LogAPI, StateAPI {
             guard let data = try? keys.open(r.ciphertext, kind: "log", rowId: r.row_id),
                   let p = try? JSONDecoder().decode(LogPayload.self, from: data), p.id == r.row_id else { bad += 1; return nil }
             return RemoteLog(id: r.row_id, playerId: p.playerId, playerName: p.playerName, choreId: p.choreId, choreName: p.choreName,
-                             points: p.points, status: p.status, createdAt: Date(timeIntervalSince1970: Double(p.timestamp) / 1000), minutes: p.minutes)
+                             points: p.points, status: p.status, createdAt: Date(timeIntervalSince1970: Double(p.timestamp) / 1000), minutes: p.minutes,
+                             choreOfDay: p.choreOfDay ?? false)
         }
         unreadable = bad
         return logs

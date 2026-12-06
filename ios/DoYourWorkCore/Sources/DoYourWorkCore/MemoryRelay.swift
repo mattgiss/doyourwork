@@ -23,6 +23,11 @@ public final class MemoryRelay: RelayHTTP, @unchecked Sendable {
     var tokens: [String: (household: String, expires: Date, used: Bool)] = [:]  // token hash hex → …
     var records: [String: Rec] = [:]           // "household|kind|row" → record
     var expireNextToken = false
+    /// Push tokens, as household → user id → (token, tags). Like supabase/doyourwork/002_push.sql.
+    var pushTokens: [String: [String: (token: String, tags: [String])]] = [:]
+    /// What the `push` function was asked to deliver: to which tokens, sealed, and as an alert or not.
+    public struct Delivery: Sendable { public let tokens: [String], sealed: String, alert: Bool }
+    public private(set) var deliveries: [Delivery] = []
     var requests: [String] = []
 
     public func send(_ req: URLRequest) async throws -> (Data, Int) { lock.withLock { handle(req) } }
@@ -83,6 +88,18 @@ public final class MemoryRelay: RelayHTTP, @unchecked Sendable {
             let h = (body as! [String: String])["p_household"]!
             guard member(h) else { return json(["message": "not a member"], 403) }
             devices[h] = nil; records = records.filter { !$0.key.hasPrefix(h + "|") }; return (Data(), 204)
+        case ("POST", "/rest/v1/rpc/set_push_token"):
+            let a = body as! [String: Any], h = a["p_household"] as! String
+            guard member(h) else { return json(["message": "not a member"], 403) }
+            if let t = a["p_token"] as? String { pushTokens[h, default: [:]][uid] = (t, a["p_tags"] as? [String] ?? []) }
+            else { pushTokens[h]?[uid] = nil }
+            return (Data(), 204)
+        case ("POST", "/functions/v1/push"):
+            let a = body as! [String: Any], h = a["household"] as! String, tags = Set(a["tags"] as! [String])
+            guard member(h) else { return json(["message": "not a member"], 403) }
+            let to = (pushTokens[h] ?? [:]).filter { $0.key != uid && devices[h]?[$0.key] != nil && !tags.isDisjoint(with: $0.value.tags) }
+            deliveries.append(Delivery(tokens: to.values.map(\.token).sorted(), sealed: a["sealed"] as! String, alert: a["kind"] as? String == "alert"))
+            return json(["sent": to.count])
         case ("GET", "/rest/v1/household_devices"):
             let h = eq("household_id")!
             guard member(h) else { return json([]) }
@@ -114,5 +131,7 @@ public final class MemoryRelay: RelayHTTP, @unchecked Sendable {
     }
 
     /// Lets a test tamper with what the server holds.
+    public func takeDeliveries() -> [Delivery] { lock.lock(); defer { deliveries = []; lock.unlock() }; return deliveries }
+
     public func withRecords(_ f: (inout [String: Rec]) -> Void) { lock.lock(); f(&records); lock.unlock() }
 }

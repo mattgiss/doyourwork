@@ -136,6 +136,49 @@ public enum Engine {
         return every == 1 ? "Every day" : every == 7 ? "Every week" : "Every \(every) days"
     }
 
+    // MARK: Chore of the day
+
+    /// How many of the longest-left chores the chore of the day is drawn from.
+    public static let choreOfDayShortlist = 3
+
+    /// The chore of the day on `day`: worth double points to whoever does it. Every phone in the
+    /// family works out the same one from the same logs, with no sync of its own, and it can't
+    /// change during the day, because only logs from before that day count (turned-down ones don't).
+    ///
+    /// The chores due at the start of the day (by `isDue`), or every chore if none are, ranked by
+    /// whole days since anyone in the family last did it (never done is `never`), most first, ties
+    /// by id. Of the top `choreOfDayShortlist`, the one at `fnv1a(dayKey) % count`. Nil for no chores.
+    /// Same rule as Android.
+    public static func choreOfTheDay(pool: [Chore], on day: Date, logs: [ChoreLog], calendar: Calendar) -> String? {
+        let start = calendar.startOfDay(for: day)
+        let before = logs.filter { $0.timestamp < start && $0.status != Status.rejected }
+        let due = pool.filter { isDue($0, on: start, logs: before, calendar: calendar) }
+        let candidates = due.isEmpty ? pool : due
+        guard !candidates.isEmpty else { return nil }
+        var last: [String: Date] = [:]
+        for l in before where last[l.choreId].map({ l.timestamp > $0 }) ?? true { last[l.choreId] = l.timestamp }
+        func daysSince(_ id: String) -> Int {
+            guard let t = last[id] else { return never }
+            return Int((start.timeIntervalSince(t) * 1000 / dayMs).rounded(.down))
+        }
+        let ranked = candidates.map { ($0.id, daysSince($0.id)) }.sorted { a, b in
+            if a.1 != b.1 { return a.1 > b.1 }
+            // By UTF-16 code units, as Kotlin compares strings.
+            return a.0.utf16.lexicographicallyPrecedes(b.0.utf16)
+        }
+        let top = ranked.prefix(choreOfDayShortlist)
+        return top[top.startIndex + Int(fnv1a(dayKey(start, calendar: calendar)) % UInt32(top.count))].0
+    }
+
+    /// The picker list with the chore of the day (if it's there) moved to the very top.
+    public static func choreOfDayFirst(_ pool: [EnrichedChore], choreOfDay: String?) -> [EnrichedChore] {
+        guard let id = choreOfDay else { return pool }
+        return pool.filter { $0.id == id } + pool.filter { $0.id != id }
+    }
+
+    /// Points a log of `chore` earns: double for the chore of the day.
+    public static func logPoints(_ chore: Chore, choreOfDay: Bool) -> Int { choreOfDay ? chore.pts * 2 : chore.pts }
+
     // MARK: XP / rank / streak
 
     public static func momentumMult(_ streak: Int) -> Double { 1 + Double(min(streak, 10)) * 0.1 }

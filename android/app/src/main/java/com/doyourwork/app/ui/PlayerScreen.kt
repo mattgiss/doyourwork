@@ -233,6 +233,8 @@ fun PlayerScreen(
     // A rejected chore isn't — it can be done again.
     // Chores on a schedule that are due today go to the top of the picker, marked.
     val due = remember(logs, now, family) { vm.dueToday(logs) }
+    // Above those, starred: the chore of the day, worth double.
+    val special = remember(logs, now, family) { vm.choreOfTheDay(logs) }
     val tomorrow = remember(logs, now, family) { vm.dueTomorrow(logs) }
     val taken = Engine.standingToday(statusToday) + card?.choreIds.orEmpty().filter { it !in statusToday } + others.keys
 
@@ -240,8 +242,8 @@ fun PlayerScreen(
     // in the card at the top, the chores fill the rest.
     val pickFrom = when {
         daring && canDare -> null
-        card == null -> Engine.dueFirst(pool.filter { it.id !in others }, due)
-        bonusPicking -> Engine.dueFirst(pool.filter { it.id !in taken }, due)
+        card == null -> Engine.choreOfDayFirst(Engine.dueFirst(pool.filter { it.id !in others }, due), special)
+        bonusPicking -> Engine.choreOfDayFirst(Engine.dueFirst(pool.filter { it.id !in taken }, due), special)
         else -> null
     }
     val bonus = card != null && bonusPicking
@@ -265,9 +267,9 @@ fun PlayerScreen(
                     "Today's earlier chores were turned down, so let's build a new card.".takeIf { vm.rejectedToday(player.id, logs) },
                     "Someone else already has ${if (others.size == 1) "one" else "${others.size}"} of today's chores.".takeIf { others.isNotEmpty() },
                 )
-                Picker(player.id, pickFrom.orEmpty(), bonus = false, notes = notes, drafts = vm.pickDrafts, due = due, tomorrow = tomorrow)
+                Picker(player.id, pickFrom.orEmpty(), bonus = false, notes = notes, drafts = vm.pickDrafts, due = due, choreOfDay = special, tomorrow = tomorrow)
             }
-            bonusPicking -> Picker(player.id, pickFrom.orEmpty(), bonus = true, drafts = vm.pickDrafts, due = due)
+            bonusPicking -> Picker(player.id, pickFrom.orEmpty(), bonus = true, drafts = vm.pickDrafts, due = due, choreOfDay = special)
             else -> {
                 CardRun(vm, player, card, logs, todays, others, hinge, tomorrow, bonusLeft = vm.store.pool.count { it.id !in taken }) { bonusPicking = true }
             }
@@ -289,6 +291,8 @@ private fun Picker(
     drafts: MutableMap<String, List<String>>,
     /** Chores due today, marked on their tiles. */
     due: Set<String> = emptySet(),
+    /** Today's chore of the day, starred on its tile. */
+    choreOfDay: String? = null,
     /** Chores coming due tomorrow, listed under the tiles. */
     tomorrow: List<Chore> = emptyList(),
 ) {
@@ -310,7 +314,7 @@ private fun Picker(
             val fits = isPicked || c.currentMinutes <= remaining
             ChoreTile(
                 name = c.name, minutes = c.currentMinutes, escalLevel = c.escalLevel, checked = isPicked, modifier = m,
-                picking = true, faded = !fits, due = c.id in due,
+                picking = true, faded = !fits, due = c.id in due, choreOfDay = c.id == choreOfDay,
                 onToggle = {
                     if (isPicked) { fb.tick(false); drafts[draftKey] = picked - c.id }
                     else if (fits) { fb.tick(true); drafts[draftKey] = picked + c.id }

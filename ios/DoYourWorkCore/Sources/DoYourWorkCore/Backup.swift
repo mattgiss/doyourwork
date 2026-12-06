@@ -24,6 +24,8 @@ public struct Backup: Codable, Equatable {
     public struct Log: Codable, Equatable {
         public var id: String, remoteId: String?, playerId: String, playerName: String, choreId: String, choreName: String
         public var points: Int, minutes: Int?, status: String, timestamp: Int64, parentPick: Bool
+        /// Only written when true. Absent from backups made before the chore of the day.
+        public var choreOfDay: Bool? = nil
     }
     public struct DareRow: Codable, Equatable { public var from: String, target: String, choreId: String, day: String }
 
@@ -73,7 +75,8 @@ public struct Backup: Codable, Equatable {
         self.nextPlayerId = nextPlayerId
         self.logs = logs.map { Log(id: $0.id, remoteId: $0.remoteId, playerId: $0.playerId, playerName: $0.playerName, choreId: $0.choreId,
                                    choreName: $0.choreName, points: $0.points, minutes: $0.minutes, status: $0.status,
-                                   timestamp: Self.ms($0.timestamp), parentPick: $0.parentPick) }
+                                   timestamp: Self.ms($0.timestamp), parentPick: $0.parentPick,
+                                   choreOfDay: $0.choreOfDay ? true : nil) }
         self.dares = dares.map { DareRow(from: $0.from, target: $0.target, choreId: $0.choreId, day: $0.day) }
     }
 
@@ -129,7 +132,8 @@ public struct Backup: Codable, Equatable {
     public var choreLogs: [ChoreLog] {
         logs.map { ChoreLog(id: $0.id, remoteId: $0.remoteId, playerId: $0.playerId, playerName: $0.playerName, choreId: $0.choreId,
                             choreName: $0.choreName, points: $0.points, minutes: $0.minutes, status: $0.status,
-                            timestamp: Self.date($0.timestamp), parentPick: $0.parentPick) }
+                            timestamp: Self.date($0.timestamp), parentPick: $0.parentPick,
+                            choreOfDay: $0.choreOfDay ?? false) }
     }
     public var gameDares: [Dare] { dares.map { Dare(from: $0.from, target: $0.target, choreId: $0.choreId, day: $0.day) } }
     public var choreAddedDates: [String: Date] { choreAdded.mapValues(Self.date) }
@@ -224,7 +228,8 @@ public struct Backup: Codable, Equatable {
             guard seen.insert(dayKey(pid, cid, l.timestamp)).inserted else { skipped += 1; continue }
             // A new row for the family: it goes to the server on the next sync, keeping its date.
             newLogs.append(ChoreLog(playerId: pid, playerName: names[pid] ?? l.playerName, choreId: cid, choreName: l.choreName,
-                                    points: l.points, minutes: l.minutes, status: l.status, timestamp: l.timestamp, parentPick: l.parentPick))
+                                    points: l.points, minutes: l.minutes, status: l.status, timestamp: l.timestamp, parentPick: l.parentPick,
+                                    choreOfDay: l.choreOfDay))
         }
         return MergePlan(newMembers: newMembers, idMap: idMap, choreMap: choreMap, newChores: newChores, newLogs: newLogs, skippedLogs: skipped,
                          memberJoined: joined.compactMapValues { $0 }, choreAdded: added.compactMapValues { $0 })

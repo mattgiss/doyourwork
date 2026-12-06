@@ -33,18 +33,18 @@ final class AppStore: ObservableObject {
     /// Chores picked for a card but not locked in yet, per "playerId|bonus". Cleared on lock-in.
     @Published var pickDrafts: [String: [String]] = [:]
     /// Everyone in the family, admins who don't do chores included.
-    @Published var members: [Player] { didSet { save("players.json", members); remindersChanged() } }
+    @Published var members: [Player] { didSet { save("players.json", members); remindersChanged(); PushCenter.shared.whoChanged() } }
     /// The family's own chore list.
     @Published var pool: [Chore] { didSet { save("chores.json", pool); poolById = Self.index(pool) } }
     var poolById: [String: Chore]
-    @Published var logs: [ChoreLog] { didSet { save("logs.json", logs); remindersChanged() } }
+    @Published var logs: [ChoreLog] { didSet { save("logs.json", logs); remindersChanged(); PushCenter.shared.updateBadge() } }
     /// Keyed "playerId|yyyy-MM-dd".
     @Published var cards: [String: Card] { didSet { save("cards.json", cards); remindersChanged() } }
     /// The family's shared lists, as last synced plus any changes made here. Kept on a phone that
     /// isn't linked too, so "Add a phone" can send everything.
     @Published var shared: [String: LocalEntry] { didSet { save("family_state.json", shared) } }
     /// Whose phone this is. Dares are made as this player.
-    @Published var me: String? { didSet { UserDefaults.standard.set(me, forKey: Self.meKey) } }
+    @Published var me: String? { didSet { UserDefaults.standard.set(me, forKey: Self.meKey); PushCenter.shared.whoChanged() } }
     /// "local" (not linked), "syncing", "synced" or "offline".
     @Published var syncStatus = "local"
     /// True once this phone has finished a pass with the relay since it joined: until then an empty
@@ -246,6 +246,8 @@ final class AppStore: ObservableObject {
     }
     /// Chores on a schedule that are due today and nobody has done yet.
     var dueToday: Set<String> { Engine.dueIds(pool: pool, on: Date(), logs: logs, calendar: calendar) }
+    /// Today's chore of the day: double points to whoever does it. The same on every phone.
+    var choreOfTheDay: String? { Engine.choreOfTheDay(pool: pool, on: Date(), logs: logs, calendar: calendar) }
     /// Chores on a schedule that come due tomorrow (not counting ones already due today).
     var dueTomorrow: [Chore] { Engine.dueTomorrow(pool: pool, logs: logs, now: Date(), calendar: calendar) }
     /// Chore XP plus XP from settled dares.
@@ -315,23 +317,31 @@ final class AppStore: ObservableObject {
         let lost = takenByOthers(player.id)
         let keep = card.choreIds.indices.filter { lost[card.choreIds[$0]] == nil }
         guard !keep.isEmpty, keep.allSatisfy({ card.checked[$0] }) else { return }
-        logs += keep.compactMap { newLog(player, card.choreIds[$0], card.minutes[$0]) }
+        let sent = keep.compactMap { newLog(player, card.choreIds[$0], card.minutes[$0]) }
+        logs += sent
         let c = Card(date: card.date, choreIds: keep.map { card.choreIds[$0] }, minutes: keep.map { card.minutes[$0] },
                      checked: keep.map { _ in true }, escal: keep.map { $0 < card.escal.count ? card.escal[$0] : 0 }, submitted: true)
         cards["\(player.id)|\(c.date)"] = c
         logsChanged()
+        PushCenter.shared.submitted(player, sent)
     }
 
     /// Bonus round: extra chores logged straight away, no minute cap.
     func logBonus(_ player: Player, _ chosen: [EnrichedChore]) {
-        logs += chosen.compactMap { newLog(player, $0.id, $0.currentMinutes) }
+        let sent = chosen.compactMap { newLog(player, $0.id, $0.currentMinutes) }
+        logs += sent
         logsChanged()
+        PushCenter.shared.submitted(player, sent)
     }
 
+    /// The chore of the day is worth double. (`parentPick` doubled points once too; it's never set
+    /// any more, and the two never add up to more than double.)
     private func newLog(_ player: Player, _ choreId: String, _ minutes: Int) -> ChoreLog? {
         guard let c = poolById[choreId] else { return nil }
+        let special = choreOfTheDay == c.id
         return ChoreLog(playerId: player.id, playerName: player.name, choreId: c.id, choreName: c.name,
-                        points: c.pts, minutes: minutes, status: Status.pending, timestamp: Date())
+                        points: Engine.logPoints(c, choreOfDay: special), minutes: minutes, status: Status.pending, timestamp: Date(),
+                        choreOfDay: special)
     }
 
     // MARK: Admin: unlocking
@@ -350,6 +360,7 @@ final class AppStore: ObservableObject {
         logs[i].status = status
         logs[i].statusDirty = true
         logsChanged()
+        PushCenter.shared.decided(logs[i], status)
     }
 
     /// Approves a log. Returns true if that took the player up a level.
