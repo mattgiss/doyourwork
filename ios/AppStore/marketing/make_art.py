@@ -35,8 +35,6 @@ GOLD = (236, 176, 40)
 WHITE = (255, 255, 255)
 BEZEL = (40, 40, 44)
 
-HEADER_LINE = "Who's winning at chores this week?"
-HEADER_SHOTS = ["03-pick-chores", "01-scoreboard", "06-approvals"]  # left, centre, right
 
 HOOK = [("Chores,", WHITE), ("with a", WHITE), ("scoreboard.", GOLD)]
 CHIPS = ["25 min a day", "Weekly winner", "No ads"]
@@ -134,38 +132,111 @@ def icon(size):
 
 # ---------------------------------------------------------------- header
 
+# Apple's real header crop, measured in App Store Connect's Preview with a grid at 5244 x 2950
+# (fractions of width / height). Every device shows SAFE; the rest is decoration only.
+CROPS = {
+    "iPhone": (0.27, 0.08, 0.73, 0.60),
+    "iPad": (0.00, 0.14, 1.00, 0.57),
+    "Duo folded": (0.13, 0.13, 0.87, 0.60),
+    "SAFE (all devices)": (0.32, 0.22, 0.68, 0.55),
+}
+SAFE = CROPS["SAFE (all devices)"]
+
+# Each card is a crop of a phone screen's busiest band, in 1080 x 1920 screenshot pixels:
+# (shot, top, bottom), found by scanning the screens for their colour edges.
+MAIN_CARD = ("01-scoreboard", 318, 708)      # the three player tiles: rank, name, points, level
+SIDE_CARDS = [("03-pick-chores", 0, 396),    # left: a level, v2.3, and its xp bar
+              ("06-approvals", 888, 1212)]   # right: one chore waiting for Yes / No
+
+
+def card(shot, top, bottom, box_w, box_h):
+    """A rounded card cut from exactly a screen's busiest band, as big as fits in box_w x box_h
+    (showing more of the screen around the band only adds empty strips)."""
+    im = load_shot(shot)
+    crop_h = bottom - top
+    k = min(box_w / im.width, box_h / crop_h)
+    cw, ch = int(im.width * k), int(crop_h * k)
+    im = im.crop((0, top, im.width, top + crop_h)).resize((cw, ch), Image.LANCZOS)
+    radius = int(min(cw, ch) * 0.07)
+    pad = max(6, int(cw * 0.008))
+    out = Image.new("RGBA", (cw + 2 * pad, ch + 2 * pad), (0, 0, 0, 0))
+    ImageDraw.Draw(out).rounded_rectangle((0, 0, out.width - 1, out.height - 1), radius + pad, fill=BEZEL + (255,))
+    out.alpha_composite(rounded(im, radius), (pad, pad))
+    return out
+
+
+def dim(im, amount):
+    black = Image.new("RGBA", im.size, (0, 0, 0, int(255 * amount)))
+    out = im.copy()
+    out.alpha_composite(black)
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
 def header(size):
     w, h = size
+    x0, y0, x1, y1 = SAFE[0] * w, SAFE[1] * h, SAFE[2] * w, SAFE[3] * h
+    band_w = x1 - x0
     canvas = glow(size).convert("RGBA")
+    # The main card: about y 28-55%, centred in the band, as wide as the band.
+    # The hook gets y 22-28%; the card 29-53.5% (55% less the bezel and a margin).
+    hook_bottom = 0.28 * h
+    cy0, cy1 = 0.29 * h, 0.535 * h
+    main = card(*MAIN_CARD, int(band_w * 0.98), int(cy1 - cy0))
+    mx = int(w / 2 - main.width / 2)
+    my = int(cy0 + (cy1 - cy0 - main.height) * 0.6)
+    canvas.alpha_composite(hot_glow(size, (w // 2, int((cy0 + cy1) / 2)), int(band_w * 0.42), RED, 85))
+    # Dimmer, tilted side cards just outside the band, for the iPad's and Duo's wider views.
+    side_h = int((cy1 - cy0) * 0.88)
+    for (shot, top, bottom), side, angle in zip(SIDE_CARDS, (-1, 1), (6, -6)):
+        c = dim(card(shot, top, bottom, int(band_w * 0.80), side_h), 0.45)
+        c = c.rotate(angle, resample=Image.BICUBIC, expand=True)
+        cx = int(w / 2 + side * band_w * 0.70 - c.width / 2)
+        cyy = int(my + (main.height - c.height) / 2 + h * 0.01)
+        drop(canvas, c, (cx, cyy), 0.7, 30)
+    drop(canvas, main, (mx, my), 0.85, 25)
+    if mx < x0 or mx + main.width > x1 or my < y0 or my + main.height > y1:
+        problems.append(f"header {size}: main card {(mx, my, mx + main.width, my + main.height)} outside the safe band")
+    # The hook: top of the band, about 94% of its width, white then yellow.
     d = ImageDraw.Draw(canvas)
-    f = fit_font(d, [HEADER_LINE], w * 0.62, h * 0.085)
-    tw = d.textlength(HEADER_LINE, font=f)
-    ty = int(h * 0.07)
+    first, rest = "Who's winning ", "this week?"
+    line = first + rest
+    f = fit_font(d, [line], band_w * 0.94, (hook_bottom - y0) * 0.95)
+    # Grow until it's ~94% wide or would crowd the card.
+    while d.textlength(line, font=font(f.size + 2)) <= band_w * 0.94 and \
+            d.textbbox((0, 0), line, font=font(f.size + 2))[3] <= (hook_bottom - y0) * 0.92:
+        f = font(f.size + 2)
+    tw = d.textlength(line, font=f)
     tx = (w - tw) / 2
-    check_box("header line", d.textbbox((tx, ty), HEADER_LINE, font=f), size)
-    top = ty + int(f.size * 1.5)
-    mid_h = int((h - top) * 1.05)
-    # A warm glow behind the middle screen, so the scoreboard's red pops off the black.
-    canvas.alpha_composite(hot_glow(size, (w // 2, top + mid_h // 3), int(mid_h * 0.45), RED, 70))
-    for i, angle, scale, dx in ((0, 8, 0.86, -0.62), (2, -8, 0.86, 0.62), (1, 0, 1.0, 0)):
-        s = screen(HEADER_SHOTS[i], int(mid_h * scale))
-        if angle:
-            s = s.rotate(angle, resample=Image.BICUBIC, expand=True)
-        x = int(w / 2 + dx * s.width - s.width / 2)
-        y = top + int((1 - scale) * mid_h * 0.35)
-        drop(canvas, s, (x, y), 0.7, 30)
-    # The line goes on after the screens so nothing can cover it.
-    d = ImageDraw.Draw(canvas)
-    first, rest = "Who's winning ", "at chores this week?"
+    bb = d.textbbox((0, 0), line, font=f)
+    ty = y0 + ((hook_bottom - y0) - (bb[3] - bb[1])) * 0.35 - bb[1]
     d.text((tx, ty), first, font=f, fill=WHITE)
     d.text((tx + d.textlength(first, font=f), ty), rest, font=f, fill=GOLD)
-    # Fade the bottom to black for Apple's name, icon and Get button.
+    tb = d.textbbox((tx, ty), line, font=f)
+    if tb[0] < x0 or tb[2] > x1 or tb[1] < y0 or tb[3] > min(hook_bottom, my):
+        problems.append(f"header {size}: hook {tb} outside the band above the card")
+    # Plain dark below ~60%, where Apple's info card sits.
     fade = Image.new("L", (1, h), 0)
     for y in range(h):
-        t = (y - h * 0.52) / (h * 0.28)
+        t = (y - h * 0.555) / (h * 0.045)
         fade.putpixel((0, y), int(255 * min(1, max(0, t))))
     canvas.paste((0, 0, 0, 255), (0, 0), fade.resize((w, h)))
     return canvas.convert("RGB")
+
+
+def crop_check(im):
+    """The header with Apple's measured crops drawn on, to look at, not to upload."""
+    out = im.copy().convert("RGB")
+    d = ImageDraw.Draw(out)
+    w, h = out.size
+    colours = {"iPhone": (0, 200, 255), "iPad": (255, 80, 200), "Duo folded": (120, 255, 120),
+               "SAFE (all devices)": (255, 255, 0)}
+    lf = font(h * 0.022)
+    for i, (name, (a, b, c, e)) in enumerate(CROPS.items()):
+        box = (a * w, b * h, c * w - 1, e * h - 1)
+        d.rectangle(box, outline=colours[name], width=max(4, w // 600))
+        d.text((box[0] + 14, box[3] - lf.size * 1.3 - i * 0), name, font=lf, fill=colours[name])
+    return out
 
 
 # ---------------------------------------------------------------- search results
@@ -264,8 +335,12 @@ def search(size):
 def main():
     for size in [(5244, 2950), (3840, 1646)]:
         out = OUT / f"header-{size[0]}x{size[1]}.png"
-        header(size).save(out)
+        im = header(size)
+        im.save(out)
         print(out.name)
+        if size == (5244, 2950):
+            crop_check(im).save(OUT / "header-5244x2950-crop-check.png")
+            print("header-5244x2950-crop-check.png")
     big = search((3840, 2560))
     for size in [(3840, 2560), (1920, 1280)]:
         out = OUT / f"search-{size[0]}x{size[1]}.png"
