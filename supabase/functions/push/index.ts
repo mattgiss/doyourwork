@@ -11,7 +11,10 @@
 //   APNS_TEAM_ID       the Apple team id
 //   APNS_TOPIC         the iOS app's bundle id
 //   FCM_SERVICE_ACCOUNT  the Firebase service account's JSON key, whole file
-// SUPABASE_URL and SUPABASE_ANON_KEY are there already.
+// SUPABASE_URL is there already.
+//
+// "Verify JWT" can be off: nothing happens unless `push_targets`, called with the caller's own
+// sign-in, says they're in the family.
 
 type Body = { household: string; tags: string[]; sealed: string; kind: "alert" | "badge"; thread?: string };
 type Target = { platform: "apns" | "fcm"; token: string; sandbox: boolean };
@@ -35,7 +38,9 @@ Deno.serve(async (req) => {
   }
 
   // As the caller: only a member gets an answer, and each call counts toward the household's limit.
-  const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+  // The project's public key, the same one the apps carry (it only identifies the project).
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") || "sb_publishable_prXq51_BMc8lnG4BY5vXmA_xJysoZxa";
   const rpc = (name: string, args: unknown) => fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: { apikey: anon, authorization: auth, "content-type": "application/json" },
@@ -143,7 +148,7 @@ async function sendFcm(t: Target, b: Body): Promise<boolean> {
   });
   if (res.ok) return false;
   const reason = await res.text();
-  if (res.status === 404 || /UNREGISTERED|INVALID_ARGUMENT.*registration/.test(reason)) return true;
+  if (res.status === 404 || /UNREGISTERED|not a valid FCM registration token/.test(reason)) return true;
   throw new Error(`fcm ${res.status} ${reason}`);
 }
 
