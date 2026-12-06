@@ -410,6 +410,21 @@ final class DOYOURWORKUITests: XCTestCase {
         button.tap()
     }
 
+    /// Taps `button` and waits for `shows`, what the tap opens. On the slow iPad simulator in CI a
+    /// tap right after a scroll or a page sliding in can be lost, and then nothing opens: tap again,
+    /// up to three times in all. Only while `button` is still on screen and `shows` hasn't come, so
+    /// a tap that worked (a sheet now covering the button, or the button changed) isn't repeated.
+    private func tap(_ button: XCUIElement, until shows: XCUIElement, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(button.waitForExistence(timeout: wait), "\(button) should appear", file: file, line: line)
+        for attempt in 0..<3 {
+            if shows.exists { return }
+            if attempt == 0 { _ = until(wait / 2) { self.isOnScreen(button) } }
+            if isOnScreen(button) { button.tap() }
+            if shows.waitForExistence(timeout: attempt < 2 ? wait / 2 : wait) { return }
+        }
+        XCTAssertTrue(shows.exists, message.isEmpty ? "\(shows) should appear" : message, file: file, line: line)
+    }
+
     /// Steps back once: out of the bonus picker, or out of a profile.
     private func goBack(in app: XCUIApplication) {
         let back = app.buttons.matching(NSPredicate(format: "label == 'Back'")).allElementsBoundByIndex.first { $0.isHittable }
@@ -800,15 +815,14 @@ final class DOYOURWORKUITests: XCTestCase {
         adminSection("Not doing chores", in: app)
         let editPat = app.buttons["Edit pat"]
         reveal(editPat, in: app)
-        editPat.tap()
-        XCTAssertTrue(save.waitForExistence(timeout: wait))
+        tap(editPat, until: save)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove pat'")).firstMatch.exists, "with two admins, either can go")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: wait))
 
         // Add a chore in plain words, then find it on the list.
         adminSection("Chores", in: app)
-        tapOnceThere(app.buttons["add-chores"])
+        tap(app.buttons["add-chores"], until: app.textViews["chore-text"])
         type("feed the fish 2 minutes, make bed", into: app.textViews["chore-text"])
         app.buttons["Sort into chores"].tap()
         let addOne = app.buttons["Add 1 chore"]
@@ -892,11 +906,8 @@ final class DOYOURWORKUITests: XCTestCase {
         let erase = app.buttons["Erase everything…"]
         reveal(erase, in: app)
         screenshot("30-admin-this-phone", of: app)
-        erase.tap()
         let confirm = app.buttons["Erase players, chores and points"]
-        // The slow iPad simulator in CI can lose a tap right after the scroll: tap once more.
-        if !confirm.waitForExistence(timeout: wait / 2), erase.isHittable { erase.tap() }
-        XCTAssertTrue(confirm.waitForExistence(timeout: wait))
+        tap(erase, until: confirm, "Erase everything asks to confirm")
         confirm.tap()
 
         // Back to a fresh install, and it stays that way after a restart.
@@ -1134,8 +1145,7 @@ final class DOYOURWORKUITests: XCTestCase {
         // sam builds a card but doesn't submit it yet.
         open("sam", in: app)
         tapOnceThere(app.buttons["Suggest a card"])
-        tapOnceThere(app.buttons["Lock in my card"])
-        XCTAssertTrue(app.buttons["Check everything off first"].waitForExistence(timeout: wait))
+        tap(app.buttons["Lock in my card"], until: app.buttons["Check everything off first"])
         let onCard = uncheckedChores(in: app).count
         XCTAssertGreaterThan(onCard, 0)
 
@@ -1143,7 +1153,7 @@ final class DOYOURWORKUITests: XCTestCase {
         goBack(in: app)
         open("riley", in: app)
         tapOnceThere(app.buttons["Suggest a card"])
-        tapOnceThere(app.buttons["Lock in my card"])
+        tap(app.buttons["Lock in my card"], until: app.buttons["Check everything off first"])
         checkOffEverything(in: app).tap()
         XCTAssertTrue(app.staticTexts["Sent! Now it's waiting for an admin to look at it."].waitForExistence(timeout: wait))
 
@@ -1164,7 +1174,7 @@ final class DOYOURWORKUITests: XCTestCase {
         XCTAssertTrue(taken.label.contains(onCard == 1 ? "has one of" : "has \(onCard) of"), taken.label)
         screenshot("18-picker-with-taken", of: app)
         tapOnceThere(app.buttons["Suggest a card"])
-        tapOnceThere(app.buttons["Lock in my card"])
+        tap(app.buttons["Lock in my card"], until: app.buttons["Check everything off first"])
         checkOffEverything(in: app).tap()
         XCTAssertTrue(app.staticTexts["Sent! Now it's waiting for an admin to look at it."].waitForExistence(timeout: wait))
     }
@@ -1216,7 +1226,7 @@ final class DOYOURWORKUITests: XCTestCase {
         // 5. A household's own chores, said in a sentence and sorted into a list.
         unlockAdmin(in: app)
         adminSection("Chores", in: app)
-        tapOnceThere(app.buttons["add-chores"])
+        tap(app.buttons["add-chores"], until: app.textViews["chore-text"])
         type("Wash the car, walk the dog for 15 minutes, feed the fish and tidy the playroom. Clean out the fridge", into: app.textViews["chore-text"])
         app.buttons["Sort into chores"].tap()
         XCTAssertTrue(app.buttons["Add 5 chores"].waitForExistence(timeout: wait))
@@ -1361,7 +1371,7 @@ final class DOYOURWORKUITests: XCTestCase {
         let app = launch(["-resetData", "-demoFamily"])
         phonesSection(in: app)
         XCTAssertTrue(app.buttons["Join with a code"].exists, "a phone that isn't linked can join a family")
-        app.buttons["Add a phone"].tap()
+        tap(app.buttons["Add a phone"], until: app.staticTexts["Scan this with the other phone's camera, inside DOYOURWORK."], "Add a phone opens its sheet")
         XCTAssertTrue(app.otherElements["joinQR"].waitForExistence(timeout: serverWait), "a QR code to scan")
         XCTAssertTrue(label(startingWith: "Expires in", in: app).exists)
         screenshot("40-add-a-phone", of: app)
@@ -1413,14 +1423,13 @@ final class DOYOURWORKUITests: XCTestCase {
         // sam locks in a card: the feed says what sam is doing.
         open("sam", in: app)
         tapOnceThere(app.buttons["Suggest a card"])
-        tapOnceThere(app.buttons["Lock in my card"])
-        XCTAssertTrue(app.buttons["Check everything off first"].waitForExistence(timeout: wait))
+        tap(app.buttons["Lock in my card"], until: app.buttons["Check everything off first"])
         closeProfile(in: app)
 
         // riley sends a card: the feed says what riley did.
         open("riley", in: app)
         tapOnceThere(app.buttons["Suggest a card"])
-        tapOnceThere(app.buttons["Lock in my card"])
+        tap(app.buttons["Lock in my card"], until: app.buttons["Check everything off first"])
         tapWhenReady(checkOffEverything(in: app), "Send it off for approval")
         closeProfile(in: app)
 
