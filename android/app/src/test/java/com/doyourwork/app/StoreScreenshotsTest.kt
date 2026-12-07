@@ -3,9 +3,11 @@ package com.doyourwork.app
 import android.app.Application
 import android.content.Intent
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -15,7 +17,9 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -94,7 +98,7 @@ class StoreScreenshotsTest {
         // 2. A fresh install: what the app is and what it doesn't do with your data.
         launch(withFamily = false).use { shot("02-private-by-design") }
 
-        launch(withFamily = true).use {
+        launch(withFamily = true).use { scenario ->
             // 1. The family. On a tablet, a day waiting on an admin fills the other half.
             if (wide) tapTile("dishwizard")
             shot("01-scoreboard")
@@ -128,13 +132,15 @@ class StoreScreenshotsTest {
             shot("04-todays-card")
 
             // 6. Approving on someone's profile: today's chores waiting for a yes or no. The first
-            // "Yes" asks for the admin PIN; once it's in, one is approved and the rest still wait.
+            // "Yes" approves one and the rest still wait.
             back()
             tapTile("dishwizard")
             check(rule.onAllNodes(hasTestTag("approve-all-3")).fetchSemanticsNodes().isNotEmpty()) { "dishwizard's waiting day offers Approve all" }
+            // The PIN field's blinking cursor never lets Compose go idle under the test, so admin is
+            // unlocked directly, as typing the PIN would, and the first "Yes" goes straight through.
+            scenario.onActivity { ViewModelProvider(it)[AppViewModel::class.java].unlockAdmin() }
+            rule.waitForIdle()
             tap("Yes")
-            rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("2468")
-            tap("Unlock")
             shot("06-approvals")
 
             // 5. A household's own chores, said in a sentence and sorted into a list, from the admin
@@ -176,10 +182,15 @@ class StoreScreenshotsTest {
     private fun page(name: String) {
         rule.onAllNodes(hasClickAction() and hasText(name)).onFirst().performClick()
         rule.waitForIdle()
+        // The pages slide; let the slide finish before anything scrolls inside the new page.
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        rule.onAllNodes(hasClickAction() and hasText(name)).onFirst().assertIsSelected()
     }
 
+    /** A button by its words. Pressed through its click action, so the floating tab bar can't catch the tap. */
     private fun tap(text: String) {
-        rule.onAllNodes(hasClickAction() and hasText(text, substring = true)).onFirst().performClick()
+        rule.onAllNodes(hasClickAction() and hasText(text, substring = true)).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
