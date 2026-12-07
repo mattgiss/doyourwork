@@ -83,15 +83,17 @@ struct ChoreIntakeView: View {
                     TextField("Chore", text: Binding(get: { found?[i].name ?? "" }, set: { found?[i].name = $0 }))
                         .textInputAutocapitalization(.never)
                         .opacity(items[i].on ? 1 : 0.4)
+                }
+                // Minutes and schedule go under the name, so the name keeps the whole row on narrow phones.
+                HStack(spacing: 10) {
+                    Text(Self.scheduleText(items[i].schedule) ?? "").font(.app(.footnote)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Stepper("\(items[i].minutes)m", value: Binding(get: { found?[i].minutes ?? 5 }, set: { found?[i].minutes = $0 }),
                             in: ChoreIntake.minuteRange)
                         .fixedSize()
-                        .opacity(items[i].on ? 1 : 0.4)
                 }
-                if let when = Self.scheduleText(items[i].schedule) {
-                    Text(when).font(.app(.footnote)).foregroundStyle(.secondary).padding(.leading, 46)
-                        .opacity(items[i].on ? 1 : 0.4)
-                }
+                .padding(.leading, 46)
+                .opacity(items[i].on ? 1 : 0.4)
                 Divider()
             }
         }

@@ -69,11 +69,13 @@ fun ChoreIntakePanel(existing: List<Chore>, onDone: (List<Chore>) -> Unit) {
                         }
                         OutlinedTextField(f.name, { found[i] = f.copy(name = it) }, singleLine = true, enabled = f.on,
                             modifier = Modifier.weight(1f))
-                        MinuteStepper(f.minutes, enabled = f.on) { found[i] = f.copy(minutes = it) }
                     }
-                    Engine.scheduleText(ChoreIntake.make("x", 1).copy(weekdays = f.schedule.weekdays, everyDays = f.schedule.everyDays))?.let {
-                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 52.dp).alpha(if (f.on) 1f else 0.4f))
+                    // Minutes and schedule go under the name, so the name keeps the whole row on narrow phones.
+                    Row(Modifier.padding(start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(Engine.scheduleText(ChoreIntake.make("x", 1).copy(weekdays = f.schedule.weekdays, everyDays = f.schedule.everyDays)) ?: "",
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f).alpha(if (f.on) 1f else 0.4f))
+                        MinuteStepper(f.minutes, enabled = f.on) { found[i] = f.copy(minutes = it) }
                     }
                     HorizontalDivider()
                 }
