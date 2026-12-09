@@ -9,11 +9,13 @@ How to keep it:
 - Every change people can see adds a few lines under **Next build**, in the same pull request.
   Fixes nobody would notice don't need a line.
 - Plain words, no code names: what it does, where it is, what to try, and what to tell us.
-- Keep **Next build** under 500 characters if it can be, so it fits the Play Console's limit
-  in one piece. TestFlight takes up to 4,000.
+- Keep **Next build** under 500 characters: that's the Play Console's limit, and
+  `android/play-upload.py` won't upload longer notes. TestFlight takes up to 4,000.
+- The uploads fill the notes in from **Next build** themselves: `ios/testflight-upload.sh` (and
+  the GitHub TestFlight workflow) set TestFlight's What to Test, `android/play-upload.py` sets
+  the Play release notes, and `android/release.sh` uses them for the GitHub release.
 - When a build goes out, rename **Next build** to its version and date, and start an empty
-  **Next build** above it. `android/release.sh` uses **Next build** as its notes when it's
-  given none.
+  **Next build** above it.
 
 ## Next build
 

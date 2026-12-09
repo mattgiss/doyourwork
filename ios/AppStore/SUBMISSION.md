@@ -329,8 +329,8 @@ Beta App Description:
 DOYOURWORK is a chore scoreboard for one household on one iPhone or iPad. Everyone picks about 25 minutes of chores a day, an admin approves what got done, and points, streaks and a weekly winner follow. There are no accounts and nothing leaves your device.
 ```
 
-**What to Test**, entered on each build (4,000 at most). For each new build, paste what
-`TESTING-NOTES.md` has under **Next build**. The text below was the first build's:
+**What to Test**, on each build (4,000 at most). `ios/testflight-upload.sh` fills it in from
+**Next build** in `TESTING-NOTES.md`. The text below was the first build's:
 
 ```
 Thanks for trying DOYOURWORK early.
