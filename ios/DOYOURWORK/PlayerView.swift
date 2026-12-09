@@ -123,7 +123,7 @@ struct PlayerView: View {
                     PickerView(playerId: player.id, pool: picking.pool, bonus: true, due: due, choreOfDay: special)
                 } else {
                     CardRunView(player: player, card: card, todays: todays, others: others, tomorrow: tomorrow,
-                                bonusLeft: store.pool.filter { !taken.contains($0.id) }.count) { bonusPicking = true }
+                                bonusLeft: store.pool(for: player.id).filter { !taken.contains($0.id) }.count) { bonusPicking = true }
                 }
             } else {
                 PickerView(playerId: player.id, pool: picking?.pool ?? [], bonus: false, due: due, choreOfDay: special, tomorrow: tomorrow,
@@ -164,6 +164,7 @@ private struct PickerView: View {
     /// Half-picked cards live in the store, so they outlive this view being rebuilt (an iPad
     /// resized in split view, a foldable changing layout). As on Android (`pickDrafts`).
     private var draftKey: String { "\(playerId)|\(bonus)" }
+    @State private var addingOwn = false
     private var picked: [String] {
         get { store.pickDrafts[draftKey] ?? [] }
         nonmutating set { store.pickDrafts[draftKey] = newValue }
@@ -192,10 +193,70 @@ private struct PickerView: View {
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 16)
+                PillButton(label: "Add your own", systemImage: "plus") { fb.tap(); addingOwn = true }
+                    .accessibilityIdentifier("add-own")
+                    .padding(.horizontal, 16).padding(.bottom, 16)
                 TomorrowStrip(chores: tomorrow)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .sheet(isPresented: $addingOwn) {
+            OwnChoreSheet(suggested: bonus ? 10 : min(max(remaining, ChoreIntake.minuteRange.lowerBound), 10)) { name, minutes in
+                // Picked straight away when it fits; one already on the list that was picked stays picked.
+                if let id = store.addOwnChore(playerId, name: name, minutes: minutes), !picked.contains(id),
+                   bonus || minutes <= remaining { picked.append(id) }
+                fb.tick(true)
+            }
+            .appChrome(store, fb)
+        }
+    }
+}
+
+/// A chore of the player's own: what it is and how long they'll spend on it. Only they see it in
+/// their picker; an admin still says yes or no once it's done. As on Android (`OwnChoreDialog`).
+private struct OwnChoreSheet: View {
+    @EnvironmentObject var fb: Feedback
+    @Environment(\.dismiss) private var dismiss
+    let suggested: Int
+    let onAdd: (String, Int) -> Void
+    @State private var name = ""
+    @State private var minutes = 10
+
+    var body: some View {
+        let clean = ChoreIntake.tidyName(name)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Add your own").font(.app(.headline)).foregroundStyle(Theme.accent)
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                }
+                TextField("What will you do?", text: $name)
+                    .textFieldStyle(.roundedBorder).textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("own-name")
+                Text("How long?").font(.app(.subheadline)).fontWeight(.bold).padding(.top, 6)
+                HStack(spacing: 6) {
+                    ForEach([5, 10, 15, 20, 25], id: \.self) { m in
+                        Button { fb.tap(); minutes = m } label: {
+                            Text("\(m)").font(.app(.callout)).fontWeight(.bold).frame(maxWidth: .infinity, minHeight: 40)
+                                .background(minutes == m ? Theme.accent.opacity(0.25) : Color.clear, in: Capsule())
+                                .overlay(Capsule().stroke(minutes == m ? Theme.accent : Color.done, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("\(m) minutes").accessibilityIdentifier("own-minutes-\(m)")
+                    }
+                }
+                Stepper("\(minutes) minutes", value: $minutes, in: ChoreIntake.minuteRange)
+                Text("Worth \(ChoreIntake.make(name: "x", minutes: minutes).pts) points once it's approved. Only you see it in your list.")
+                    .font(.app(.footnote)).foregroundStyle(.secondary)
+                TermButton(label: "Add", enabled: clean != nil) {
+                    if let clean { onAdd(clean, minutes); dismiss() }
+                }
+                .accessibilityIdentifier("own-add")
+            }
+            .padding(20)
+        }
+        .onAppear { minutes = suggested }
+        .presentationDetents([.medium, .large])
     }
 }
 

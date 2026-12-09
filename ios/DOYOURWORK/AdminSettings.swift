@@ -109,6 +109,10 @@ private struct ChoresCard: View {
                             if let when = Engine.scheduleText(c) {
                                 Text(when).font(.app(.caption)).foregroundStyle(Color.done).lineLimit(1)
                             }
+                            if let owner = c.owner {
+                                Text(store.members.first { $0.id == owner }.map { "Only for \(store.shownName($0))" } ?? "Only for one person")
+                                    .font(.app(.caption)).foregroundStyle(Color.done).lineLimit(1)
+                            }
                         }
                         Spacer()
                         Text("\(c.tiers.first ?? 0) min").font(.app(.footnote)).foregroundStyle(Color.done)

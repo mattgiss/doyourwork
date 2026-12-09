@@ -36,6 +36,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.doyourwork.app.engine.ChoreIntake
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
@@ -267,11 +271,13 @@ fun PlayerScreen(
                     "Today's earlier chores were turned down, so let's build a new card.".takeIf { vm.rejectedToday(player.id, logs) },
                     "Someone else already has ${if (others.size == 1) "one" else "${others.size}"} of today's chores.".takeIf { others.isNotEmpty() },
                 )
-                Picker(player.id, pickFrom.orEmpty(), bonus = false, notes = notes, drafts = vm.pickDrafts, due = due, choreOfDay = special, tomorrow = tomorrow)
+                Picker(player.id, pickFrom.orEmpty(), bonus = false, notes = notes, drafts = vm.pickDrafts, due = due, choreOfDay = special, tomorrow = tomorrow,
+                    onAddOwn = { name, minutes -> vm.addOwnChore(player.id, name, minutes) })
             }
-            bonusPicking -> Picker(player.id, pickFrom.orEmpty(), bonus = true, drafts = vm.pickDrafts, due = due, choreOfDay = special)
+            bonusPicking -> Picker(player.id, pickFrom.orEmpty(), bonus = true, drafts = vm.pickDrafts, due = due, choreOfDay = special,
+                onAddOwn = { name, minutes -> vm.addOwnChore(player.id, name, minutes) })
             else -> {
-                CardRun(vm, player, card, logs, todays, others, hinge, tomorrow, bonusLeft = vm.store.pool.count { it.id !in taken }) { bonusPicking = true }
+                CardRun(vm, player, card, logs, todays, others, hinge, tomorrow, bonusLeft = vm.poolFor(player.id).count { it.id !in taken }) { bonusPicking = true }
             }
         }
     }
@@ -295,6 +301,8 @@ private fun Picker(
     choreOfDay: String? = null,
     /** Chores coming due tomorrow, listed under the tiles. */
     tomorrow: List<Chore> = emptyList(),
+    /** Adds a chore of the player's own (name, minutes) and returns its id, so it can be picked. */
+    onAddOwn: ((String, Int) -> String?)? = null,
 ) {
     val draftKey = "$playerId|$bonus"
     val picked = drafts[draftKey].orEmpty()
@@ -322,8 +330,58 @@ private fun Picker(
                 },
             )
         }
+        if (onAddOwn != null) {
+            var adding by remember { mutableStateOf(false) }
+            SoftButton("Add your own", Modifier.padding(top = 12.dp, bottom = 4.dp).testTag("add-own")) { fb.tap(); adding = true }
+            if (adding) OwnChoreDialog(
+                suggested = if (bonus) 10 else remaining.coerceIn(ChoreIntake.minuteRange.first, 10),
+                onDismiss = { adding = false },
+            ) { name, minutes ->
+                val id = onAddOwn(name, minutes)
+                // Picked straight away when it fits; one already on the list that was picked stays picked.
+                val now = drafts[draftKey].orEmpty()
+                if (id != null && id !in now && (bonus || minutes <= remaining)) drafts[draftKey] = now + id
+                fb.tick(true); adding = false
+            }
+        }
         TomorrowStrip(tomorrow)
     }
+}
+
+/**
+ * A chore of the player's own: what it is and how long they'll spend on it. Only they see it in
+ * their picker; an admin still says yes or no once it's done. As on iOS (`OwnChoreSheet`).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OwnChoreDialog(suggested: Int, onDismiss: () -> Unit, onAdd: (String, Int) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var minutes by remember { mutableIntStateOf(suggested) }
+    val clean = ChoreIntake.tidyName(name)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val fb = LocalFeedback.current
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text("Add your own") },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("What will you do?") },
+                    modifier = Modifier.fillMaxWidth().testTag("own-name"))
+                Text("How long?", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (m in listOf(5, 10, 15, 20, 25)) FilterChip(selected = minutes == m, onClick = { fb.tap(); minutes = m },
+                        label = { Text("$m") }, modifier = Modifier.testTag("own-minutes-$m"))
+                }
+                MinuteStepper(minutes) { minutes = it }
+                Text("Worth ${ChoreIntake.make("x", minutes).pts} points once it's approved. Only you see it in your list.",
+                    style = MaterialTheme.typography.labelMedium, color = quiet)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { clean?.let { onAdd(it, minutes) } }, enabled = clean != null,
+                modifier = Modifier.testTag("own-add")) { Text("Add", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /**

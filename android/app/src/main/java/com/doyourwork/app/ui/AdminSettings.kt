@@ -163,12 +163,17 @@ private fun ChoresCard(vm: AppViewModel, pool: List<Chore>) {
         Column(Modifier.weight(1f)) {
             Text(c.name, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Engine.scheduleText(c)?.let { Text(it, color = Done, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+            c.owner?.let { id -> Text(ownerText(vm, id), color = Done, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
         }
         Text("${c.tiers.firstOrNull() ?: 0}m", color = Done)
         TextButton(onClick = { fb.tap(); requireAdmin { editing = c } }) { Text("Edit", color = Ink, fontWeight = FontWeight.Bold) }
     }
     editing?.let { c -> ChoreEditor(vm, c, pool, onDismiss = { editing = null }) }
 }
+
+/** Under a chore someone added for themself: whose it is. */
+private fun ownerText(vm: AppViewModel, playerId: String): String =
+    vm.store.family.value.members.firstOrNull { it.id == playerId }?.let { "Only for ${it.shownName}" } ?: "Only for one person"
 
 /** The evening reminder, unlocking with a fingerprint, and erasing or resetting this phone. */
 @Composable

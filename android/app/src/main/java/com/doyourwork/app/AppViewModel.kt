@@ -63,18 +63,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun pickable(playerId: String, logs: List<ChoreLog>): List<EnrichedChore> {
         val f = store.family.value
         val joined = f.memberJoined[playerId]
-        val since = store.pool.mapNotNull { c -> listOfNotNull(f.choreAdded[c.id], joined).maxOrNull()?.let { c.id to it } }.toMap()
-        return Engine.pickableChores(store.pool, playerId, logs, now(), since)
+        val pool = poolFor(playerId)
+        val since = pool.mapNotNull { c -> listOfNotNull(f.choreAdded[c.id], joined).maxOrNull()?.let { c.id to it } }.toMap()
+        return Engine.pickableChores(pool, playerId, logs, now(), since)
     }
+
+    /** The chores [playerId] sees: the family's, and the ones they added for themself. */
+    fun poolFor(playerId: String): List<Chore> = store.pool.filter { it.isFor(playerId) }
+
+    /** The family's chores, without anyone's own. */
+    private val sharedPool: List<Chore> get() = store.pool.filter { it.owner == null }
 
     /** Chores on a schedule that are due today and nobody has done yet. */
     fun dueToday(logs: List<ChoreLog>): Set<String> = Engine.dueIds(store.pool, today(), logs, zone)
 
     /** Today's chore of the day: double points to whoever does it. The same on every phone. */
-    fun choreOfTheDay(logs: List<ChoreLog>): String? = Engine.choreOfTheDay(store.pool, today(), logs, zone)
+    fun choreOfTheDay(logs: List<ChoreLog>): String? = Engine.choreOfTheDay(sharedPool, today(), logs, zone)
 
     /** Chores on a schedule that come due tomorrow (not counting ones already due today). */
-    fun dueTomorrow(logs: List<ChoreLog>): List<Chore> = Engine.dueTomorrow(store.pool, logs, now(), zone)
+    fun dueTomorrow(logs: List<ChoreLog>): List<Chore> = Engine.dueTomorrow(sharedPool, logs, now(), zone)
 
     fun todaysLogs(playerId: String, logs: List<ChoreLog>): List<ChoreLog> =
         logs.filter { it.playerId == playerId && Engine.dayOf(it.timestamp, zone) == today() }
@@ -562,8 +569,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun removeMember(m: Player) {
         if (!canRemove(m)) return
         val f = store.family.value
+        // Their own chores go with them, as long as the family's list isn't left empty.
+        val theirs = store.pool.filter { it.owner == m.id }.map { it.id }.toSet()
+        val chores = if (theirs.isNotEmpty() && store.pool.any { it.id !in theirs }) store.pool.filter { it.id !in theirs } else f.chores
         store.setFamily(f.copy(members = f.members.filter { it.id != m.id }, adminCodes = f.adminCodes - m.id,
-            memberJoined = f.memberJoined - m.id, removed = f.removed + m.id), now())
+            memberJoined = f.memberJoined - m.id, removed = f.removed + m.id,
+            chores = chores, choreAdded = if (chores === f.chores) f.choreAdded else f.choreAdded - theirs), now())
         seen.edit().remove(m.id).apply()
         requestSync()
     }
@@ -633,13 +644,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return fresh.size
     }
 
+    /**
+     * A chore a player adds for themself from their own picker: only they see it. Named like one
+     * they can already see, it's that one instead. Returns its id, or null for a name with nothing
+     * in it. No admin needed to add it; an admin still says yes or no once it's done.
+     */
+    fun addOwnChore(playerId: String, name: String, minutes: Int): String? {
+        val clean = ChoreIntake.tidyName(name) ?: return null
+        poolFor(playerId).firstOrNull { it.name.equals(clean, ignoreCase = true) }?.let { return it.id }
+        val f = store.family.value
+        val pool = store.pool
+        val chore = ChoreIntake.make(clean, minutes, pool.map { it.id }.toSet()).copy(owner = playerId)
+        val t = now()
+        store.setFamily(f.copy(chores = pool + chore, choreAdded = f.choreAdded + (chore.id to t)), t)
+        requestSync()
+        return chore.id
+    }
+
     /** Renames or re-times a chore. Its id, and so its history, stays the same. */
     fun updateChore(chore: Chore, name: String, minutes: Int, weekdays: List<Int>? = null, everyDays: Int? = null) {
         val clean = ChoreIntake.tidyName(name) ?: return
         val f = store.family.value
         val days = weekdays?.takeIf { it.isNotEmpty() }?.distinct()?.sorted()
         val updated = ChoreIntake.make(clean, minutes, id = chore.id)
-            .copy(weekdays = days, everyDays = if (days == null) everyDays?.takeIf { it > 0 } else null)
+            .copy(weekdays = days, everyDays = if (days == null) everyDays?.takeIf { it > 0 } else null, owner = chore.owner)
         store.setFamily(f.copy(chores = store.pool.map { if (it.id == chore.id) updated else it }), now())
         requestSync()
     }
