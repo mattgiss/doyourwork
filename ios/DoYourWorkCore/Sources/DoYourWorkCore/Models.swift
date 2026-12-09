@@ -56,11 +56,18 @@ public struct Chore: Codable, Identifiable, Hashable {
     /// Due again this many days after anyone in the family last did it. Nil for no repeat.
     /// Older saves and older versions of the app don't have either, and treat the chore as any day.
     public var everyDays: Int?
+    /// The player id of the one person who added it for themself, from their own picker. Only they
+    /// see it and can pick it. Nil for the family's chores, which everyone shares. Older versions
+    /// of the app don't know this and show it to everyone.
+    public var owner: String?
     public init(id: String, name: String, cat: String, pts: Int, tiers: [Int], tierDays: [Int],
-                weekdays: [Int]? = nil, everyDays: Int? = nil) {
+                weekdays: [Int]? = nil, everyDays: Int? = nil, owner: String? = nil) {
         self.id = id; self.name = name; self.cat = cat; self.pts = pts; self.tiers = tiers; self.tierDays = tierDays
-        self.weekdays = weekdays; self.everyDays = everyDays
+        self.weekdays = weekdays; self.everyDays = everyDays; self.owner = owner
     }
+
+    /// Whether `playerId` sees it: a family chore, or one of their own.
+    public func isFor(_ playerId: String) -> Bool { owner == nil || owner == playerId }
 
     /// Whether it repeats on a schedule at all.
     public var hasSchedule: Bool { !(weekdays ?? []).isEmpty || (everyDays ?? 0) > 0 }

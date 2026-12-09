@@ -168,6 +168,9 @@ host to serve each request, not kept or used by us). An unlinked phone sends not
 | Closed testing | The 12-tester, 14-day requirement above, and the public beta. Testers come from one shared Google Group used by the closed tests of both DOYOURWORK and ƒlatcam, so one sign-up gets someone into both betas. |
 | Production | The launch. Unlocks once the closed test requirement is met. |
 
+Release notes for each later build: what `TESTING-NOTES.md` has under **Next build**, which
+`play-upload.py` fills in (see "Uploading from this Mac").
+
 Release notes for the first closed test (500 at most):
 
 ```
@@ -215,6 +218,36 @@ Release notes for 1.4:
 ```
 Eat the dots shows your best score on its button, and the time you have left gets its own line above the games. Game time is now 30 minutes a day, shared by both games.
 ```
+
+## Uploading from this Mac
+
+`android/play-upload.py` uploads a bundle to a testing track with the release notes filled in
+from "Next build" in `TESTING-NOTES.md`, and leaves the release as a draft so someone still
+presses **Send for review**:
+
+```bash
+cd android && ./play-bundle.sh
+./play-upload.py build/DOYOURWORK-play-<version>-<code>.aab
+```
+
+`--track internal` picks another track. `--release` sends it out instead of leaving a draft.
+`--dry-run` only shows the notes.
+
+It needs a service account, set up once (about 10 minutes, and **only you can do it**):
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), pick or create a project, then
+   open **APIs & Services → Library**, find **Google Play Android Developer API** and enable it.
+2. Under **IAM & Admin → Service accounts**, create one (for example `play-upload`). It needs
+   no Cloud roles. Open it, go to **Keys → Add key → Create new key → JSON**, and save the
+   file as `~/.android/doyourwork-play-service-account.json`. Treat it like a password: it
+   never goes in the repo.
+3. In the [Play Console](https://play.google.com/console/), open **Users and permissions →
+   Invite new users**, enter the service account's email (it ends in
+   `iam.gserviceaccount.com`), and under **App permissions** add DOYOURWORK with **Release to
+   testing tracks** (add **Release to production** only if uploads should be able to go there).
+   Send the invite; it's accepted straight away.
+4. Check it: `./play-upload.py <aab>` should print "Uploaded versionCode …". A new account can
+   take a few minutes to start working.
 
 ## Launch
 

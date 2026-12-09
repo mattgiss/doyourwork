@@ -3,13 +3,16 @@
 # by hand over the copy already on a phone.
 #
 #   ./release.sh 0.4.0 "What changed, in a sentence or two."
+#   ./release.sh 0.4.0     (notes from "Next build" in TESTING-NOTES.md)
 #
 # Must run on the Mac that built the installed copies: updates only install if
 # they are signed with the same key (currently ~/.android/debug.keystore).
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${1:?usage: ./release.sh <version, e.g. 0.4.0> \"notes\"}"
-NOTES="${2:-Android build $VERSION}"
+VERSION="${1:?usage: ./release.sh <version, e.g. 0.4.0> [\"notes\"]}"
+# Without notes of its own, the release says what TESTING-NOTES.md has under "Next build".
+NEXT=$(awk '/^## Next build/{on=1; next} /^## /{on=0} on' ../TESTING-NOTES.md | sed '/./,$!d')
+NOTES="${2:-${NEXT:-Android build $VERSION}}"
 TAG="v$VERSION"
 
 # versionCode must go up with every release, or Android refuses the update.

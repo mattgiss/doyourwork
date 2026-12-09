@@ -27,7 +27,7 @@ jobs:
   testflight:
     name: Archive and upload
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -122,6 +122,12 @@ jobs:
             < /dev/null 2>&1 | tee export.log | grep -E "error:|\*\* |Upload|upload" || true
           grep -q "EXPORT SUCCEEDED" export.log || { echo "--- last lines of the export log ---"; tail -60 export.log; exit 1; }
           echo "Uploaded build $BUILD_NUMBER. It appears under TestFlight in App Store Connect once Apple finishes processing it."
+
+      - name: Fill in What to Test
+        # From "Next build" in TESTING-NOTES.md. Waits for Apple to show the new build first.
+        run: |
+          swift ios/tools/testflight-notes.swift --key "$KEY_PATH" --key-id "$KEY_ID" --issuer "$ISSUER_ID" \
+            --build "$BUILD_NUMBER" --bundle-id com.gyattchores.app --notes TESTING-NOTES.md
 
       - name: Remove the key
         if: always()

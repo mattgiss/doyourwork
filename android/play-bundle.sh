@@ -33,3 +33,4 @@ CODE=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | grep -oE '[0-9]+')
 OUT="build/DOYOURWORK-play-$VERSION-$CODE.aab"
 mkdir -p build && cp "$AAB" "$OUT"
 echo "$OUT  (version $VERSION, versionCode $CODE, $OWNER)"
+echo "Upload it with its release notes: ./play-upload.py $OUT"

@@ -43,7 +43,14 @@ data class Chore(
     /** Due again this many days after anyone in the family last did it. Null for no repeat. Older
      *  saves and older versions of the app don't have either, and treat the chore as any day. */
     val everyDays: Int? = null,
+    /** The player id of the one person who added it for themself, from their own picker. Only they
+     *  see it and can pick it. Null for the family's chores, which everyone shares. Older versions
+     *  of the app don't know this and show it to everyone. */
+    val owner: String? = null,
 ) {
+    /** Whether [playerId] sees it: a family chore, or one of their own. */
+    fun isFor(playerId: String): Boolean = owner == null || owner == playerId
+
     /** Whether it repeats on a schedule at all. */
     val hasSchedule: Boolean get() = !weekdays.isNullOrEmpty() || (everyDays ?: 0) > 0
 }

@@ -240,16 +240,21 @@ final class AppStore: ObservableObject {
 
     func pickable(_ playerId: String) -> [EnrichedChore] {
         let joined = settings.memberJoined[playerId]
+        let visible = pool(for: playerId)
         var since: [String: Date] = [:]
-        for chore in pool { since[chore.id] = [settings.choreAdded[chore.id], joined].compactMap { $0 }.max() }
-        return Engine.pickableChores(pool: pool, playerId: playerId, logs: logs, now: Date(), knownSince: since)
+        for chore in visible { since[chore.id] = [settings.choreAdded[chore.id], joined].compactMap { $0 }.max() }
+        return Engine.pickableChores(pool: visible, playerId: playerId, logs: logs, now: Date(), knownSince: since)
     }
+    /// The chores `playerId` sees: the family's, and the ones they added for themself.
+    func pool(for playerId: String) -> [Chore] { pool.filter { $0.isFor(playerId) } }
+    /// The family's chores, without anyone's own.
+    private var sharedPool: [Chore] { pool.filter { $0.owner == nil } }
     /// Chores on a schedule that are due today and nobody has done yet.
     var dueToday: Set<String> { Engine.dueIds(pool: pool, on: Date(), logs: logs, calendar: calendar) }
     /// Today's chore of the day: double points to whoever does it. The same on every phone.
-    var choreOfTheDay: String? { Engine.choreOfTheDay(pool: pool, on: Date(), logs: logs, calendar: calendar) }
+    var choreOfTheDay: String? { Engine.choreOfTheDay(pool: sharedPool, on: Date(), logs: logs, calendar: calendar) }
     /// Chores on a schedule that come due tomorrow (not counting ones already due today).
-    var dueTomorrow: [Chore] { Engine.dueTomorrow(pool: pool, logs: logs, now: Date(), calendar: calendar) }
+    var dueTomorrow: [Chore] { Engine.dueTomorrow(pool: sharedPool, logs: logs, now: Date(), calendar: calendar) }
     /// Chore XP plus XP from settled dares.
     func totalXp(_ playerId: String) -> Int {
         Engine.xp(playerId: playerId, logs: logs, calendar: calendar) + Engine.dareXp(playerId: playerId, dares: dares, logs: logs, today: todayKey, calendar: calendar)
@@ -439,6 +444,12 @@ final class AppStore: ObservableObject {
         cards = cards.filter { !$0.key.hasPrefix("\(member.id)|") }
         settings.adminCodes[member.id] = nil
         settings.memberJoined[member.id] = nil
+        // Their own chores go with them, as long as the family's list isn't left empty.
+        let theirs = Set(pool.filter { $0.owner == member.id }.map(\.id))
+        if !theirs.isEmpty, pool.contains(where: { !theirs.contains($0.id) }) {
+            pool.removeAll { theirs.contains($0.id) }
+            for id in theirs { settings.choreAdded[id] = nil }
+        }
         UserDefaults.standard.removeObject(forKey: "seen_level_\(member.id)")
         for prefix in Self.legacyGameKeyPrefixes { UserDefaults.standard.removeObject(forKey: prefix + member.id) }
         familyChanged()
@@ -520,12 +531,28 @@ final class AppStore: ObservableObject {
         return fresh.count
     }
 
+    /// A chore a player adds for themself from their own picker: only they see it. Named like one
+    /// they can already see, it's that one instead. Returns its id, or nil for a name with nothing
+    /// in it. No admin needed to add it; an admin still says yes or no once it's done.
+    @discardableResult
+    func addOwnChore(_ playerId: String, name: String, minutes: Int) -> String? {
+        guard let clean = ChoreIntake.tidyName(name) else { return nil }
+        if let same = pool(for: playerId).first(where: { $0.name.lowercased() == clean.lowercased() }) { return same.id }
+        var chore = ChoreIntake.make(name: clean, minutes: minutes, takenIds: Set(pool.map(\.id)))
+        chore.owner = playerId
+        settings.choreAdded[chore.id] = Date()
+        pool.append(chore)
+        familyChanged()
+        return chore.id
+    }
+
     /// Renames, re-times or re-schedules a chore. Its id, and so its history, stays the same.
     func updateChore(_ chore: Chore, name: String, minutes: Int, weekdays: [Int]? = nil, everyDays: Int? = nil) {
         guard let i = pool.firstIndex(where: { $0.id == chore.id }), let clean = ChoreIntake.tidyName(name) else { return }
         var updated = ChoreIntake.make(name: clean, minutes: minutes, id: chore.id)
         updated.weekdays = weekdays.flatMap { $0.isEmpty ? nil : $0.sorted() }
         updated.everyDays = updated.weekdays == nil ? everyDays.flatMap { $0 > 0 ? $0 : nil } : nil
+        updated.owner = chore.owner
         pool[i] = updated
         familyChanged()
     }
