@@ -168,6 +168,8 @@ host to serve each request, not kept or used by us). An unlinked phone sends not
 | Closed testing | The 12-tester, 14-day requirement above, and the public beta. Testers come from one shared Google Group used by the closed tests of both DOYOURWORK and ƒlatcam, so one sign-up gets someone into both betas. |
 | Production | The launch. Unlocks once the closed test requirement is met. |
 
+Release notes for each later build: what `TESTING-NOTES.md` has under **Next build**.
+
 Release notes for the first closed test (500 at most):
 
 ```
