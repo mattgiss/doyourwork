@@ -42,3 +42,12 @@ syncs to the other phones.
 
 The export of the old tables and the backup file are kept off the repo (they hold the kids' chore
 history), in `~/Projects/doyourwork-old-supabase-export-2026-12-09/`.
+
+## The GOAT bonuses
+
+The first app also paid a 500-point bonus for beating the week's leader, kept in its `bonuses`
+table rather than with the chores. `make-bonus-backup.py` makes a second backup with those 7 bonuses
+at 20 points each (500 / 25), on the day each was awarded: bekindhearted 6,099 → 6,181,
+megadinolava 5,121 → 5,183. The first app's other tables carry no points (achievements, levels,
+error logs of wrong passwords, two bids never completed); `player_stats` is a cache that drifted
+from the chore list, which is the record used here.
