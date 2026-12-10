@@ -23,19 +23,9 @@ Everything below describes that retired web app and the family set-up it ran on.
 DOYOURWORK is **local-first with optional cloud sync**:
 
 - **Always saves locally first.** Every chore log is written to the browser's `localStorage` (key: `doyourwork_logs`) instantly. Submitting never blocks on the network and **can never fail because a server is down**.
-- **Syncs across devices when it can.** If the shared Supabase backend is reachable, logs sync in the background so each kid's phone and the parent's admin screen see the same data. New local entries are pushed; shared rows are pulled and merged. (Approvals self-heal if a row was lost server-side — they're re-created rather than silently dropped.)
-- **Degrades gracefully.** If the backend is unreachable (e.g. a paused free-tier project), the app keeps working offline, shows an "offline" hint in the header, and syncs automatically once the backend is back.
+- **No sync.** The web app keeps everything in the browser. The old Supabase project the web app and the first native builds synced with was deleted on 9 Dec 2026. The phones now sync only through the encrypted relay (see [docs/design/encrypted-relay-join.md](docs/design/encrypted-relay-join.md)).
 
 Same-device tabs also stay in sync via the browser `storage` event.
-
-### Enabling cross-device sync (Supabase)
-
-Sync is optional — the app works fully without it. To turn it on:
-
-1. In your Supabase project, open **SQL Editor** and run [`simple-logs-schema.sql`](simple-logs-schema.sql). This creates the `simple_logs` table and the row-level-security policies the app needs — **including the `update` policy**, which the approval flow depends on.
-2. Set your project URL and **anon public** key near the top of the `<script>` block in `index.html` (`SUPABASE_URL` / `SUPABASE_ANON_KEY`).
-
-If the table is missing or the project is paused, the app simply stays in local-only mode until it's available.
 
 ## Features
 
@@ -70,7 +60,6 @@ DOYOURWORK ships with **27 chores** across the house. Each has a **base time in 
 |-------|------------|
 | UI | React 18 (via CDN) + Babel Standalone (in-browser JSX) |
 | Storage | Browser `localStorage` (source of truth) |
-| Sync (optional) | Supabase (`simple_logs` table) for cross-device sharing |
 | Styling | Hand-written CSS — terminal aesthetic (light, monospace, pink accent) |
 | Hosting | GitHub Pages (custom domain via `CNAME`) |
 | Mobile | Installable PWA (add-to-home-screen) |
@@ -113,7 +102,6 @@ Native iOS and Android apps are in development on the `native-android` branch ([
 ```
 doyourwork/
 ├── index.html              # The entire web app (self-contained SPA)
-├── simple-logs-schema.sql  # Supabase table + RLS for optional cross-device sync
 ├── CNAME                   # Custom domain for GitHub Pages
 ├── apple-touch-icon.png    # iOS home-screen icon
 ├── dyw-icon.svg            # The "dyw" icon (browser tab and page header)

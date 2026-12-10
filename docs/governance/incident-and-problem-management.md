@@ -120,6 +120,7 @@ Documented causes with proven workarounds, so future incidents resolve in
 minutes. Drawn from the service's real history.
 
 ### KE-001 — Optional backend (Supabase) unavailable
+*Historical: the `simple_logs` project was deleted on 9 Dec 2026.*
 - **Symptom:** "Offline — saved on this device" hint; no cross-device sync.
 - **Root cause:** the free-tier Supabase project is paused, deleted, or its
   table (`simple_logs`) is missing. *Historically the project hostname returned
@@ -127,7 +128,7 @@ minutes. Drawn from the service's real history.
   reconnecting" outage before the local-first redesign.*
 - **Impact:** **P2.** Local logging is unaffected by design.
 - **Workaround:** none needed for core use. To restore sync: confirm the project
-  is running and run `simple-logs-schema.sql` in its SQL editor; verify
+  is running; verify
   `SUPABASE_URL`/`SUPABASE_ANON_KEY` in `index.html`.
 - **Permanent fix:** local-first architecture already removes this as a P1
   class (the cloud is best-effort only).

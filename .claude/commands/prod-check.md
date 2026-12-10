@@ -51,22 +51,9 @@ Run: `grep -n "service_role\|password\|secret\|token" /home/user/doyourwork/inde
 
 ---
 
-## Check 5 — Data integrity (Supabase)
+## Check 5 — Data integrity
 
-Query the Supabase REST API:
-```
-GET https://ukshxdoqgwoxobjdclpx.supabase.co/rest/v1/simple_logs?select=player_name,status,created_at&order=created_at.asc
-```
-Headers: `apikey: <SUPABASE_ANON_KEY from index.html>`, `Authorization: Bearer <same>`
-
-Report:
-- Total log count by status (approved / rejected / pending)
-- Date range of all records (first → last)
-- Any gaps > 7 days with zero logs (potential data loss periods)
-- Pending logs older than 24h (stuck approvals)
-- Logs per player to detect anomalies
-
-If Supabase is unreachable: ⚠️ WARN (app works offline but sync is down). Check KE-001 in the KEDB.
+Retired: the old Supabase tables were deleted on 9 Dec 2026, and the family's data now lives on the phones and the encrypted relay, which can't be read from here. Report "n/a".
 
 ---
 

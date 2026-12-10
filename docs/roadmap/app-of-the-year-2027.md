@@ -186,4 +186,4 @@ Replace or supplement Supabase with **CloudKit (iCloud)** for native Apple-ecosy
 2. **Add the Xcode project** to the repo — nothing else in Phase 0 can happen without a buildable project.
 3. **Enable branch protection on `main`** (Settings → Branches in GitHub). 5 minutes.
 4. **Register the bundle ID** in Apple Developer portal.
-5. **Run `scripts/supabase-audit.sql`** in the Supabase dashboard and share results — data health is the foundation of everything.
+5. ~~Run the Supabase data audit~~ — the old tables were deleted on 9 Dec 2026, after their history was carried into the app.

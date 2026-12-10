@@ -167,12 +167,12 @@ through the old tables, and changes don't cross between moved and unmoved phones
 
 **After**
 1. Check every phone is on the relay: the parent's phone lists them all under Phones, and the old
-   tables have stopped changing (`supabase/retire-old-tables.sql` has the two queries).
+   tables have stopped changing.
 2. Merge the `one-app` branch and release it: TestFlight (scheme "DOYOURWORK") and
    `android/release.sh` (the `github` flavor). A phone that hadn't moved would be left on its own,
    with its data, until it joins with a code.
-3. Make `simple_logs` and `family_state` read-only (step 1 of `supabase/retire-old-tables.sql`).
-   Delete them later (step 2).
+3. Make `simple_logs` and `family_state` read-only (done 18 Nov 2026). Done: after the kids' history
+   was carried into the app (`scripts/old-history/`), the old project was deleted on 9 Dec 2026.
 
 **The web app at doyourwork.today/index.html is retired** (decided 2026-11-16). The copy left at
 native/tools/web-engine.html stops syncing in the one-app change. That change goes to `main`,
