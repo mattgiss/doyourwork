@@ -44,7 +44,7 @@ One codebase, two schemes:
 | scheme | configs | what it is |
 |---|---|---|
 | **DOYOURWORK** | Debug, Release | The App Store app. Everything stays on the device; the binary has no network code. |
-| **DOYOURWORK Family** | Debug-Family, Release-Family | The family's own build, compiled with `FAMILY_SYNC`. It syncs with the family's Supabase tables (`simple_logs`, `family_state`) and has dares, like the Android family flavor. The version line at the bottom of Home ends in "· family". |
+| **DOYOURWORK Family** | Debug-Family, Release-Family | The family's own build, compiled with `FAMILY_SYNC`. It synced with the family's old Supabase tables (deleted 9 Dec 2026) and had dares, like the Android family flavor. The version line at the bottom of Home ends in "· family". |
 
 Both use the bundle id `com.gyattchores.app`, so a family build sent through TestFlight upgrades the
 family's phones in place. Only public builds go to App Store review.

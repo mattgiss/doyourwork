@@ -5,15 +5,12 @@
 DOYOURWORK is a **local-first client-side app** with an **optional** cloud sync layer:
 
 - The source of truth is the browser's `localStorage` (web) or `UserDefaults` (iOS app), on the device.
-- If configured, chore logs also sync to a **Supabase** table (`simple_logs`) so multiple devices can share data. This is best-effort: the app works fully without it and never depends on it to save a chore.
+- The native apps share a family between phones only through an end-to-end encrypted relay; the server can't read chores.
 - The app is served as static files from GitHub Pages.
 
-### About the Supabase sync
+### The old Supabase sync
 
-- The client uses the project's **public anon key**, which is embedded in `index.html` (this is the key Supabase designates as safe for browsers). Access is governed by the row-level-security policies in [`simple-logs-schema.sql`](simple-logs-schema.sql).
-- Those policies are intentionally **permissive** (anon can read/insert/update `simple_logs`) because this is a private family app with non-sensitive data and no per-user login. **Do not store anything secret in this table**, and don't reuse these policies for an app with sensitive or multi-tenant data.
-- The anon key only grants what RLS allows. Never put the **service_role** key in the client.
-- If you fork this or rotate projects, update `SUPABASE_URL`/`SUPABASE_ANON_KEY` in `index.html`, and disable/rotate any keys for projects you no longer use.
+The old Supabase project the web app and the first native builds synced with was deleted on 9 Dec 2026. The phones now sync only through the encrypted relay (see [docs/design/encrypted-relay-join.md](docs/design/encrypted-relay-join.md)).
 
 ## The admin PIN is not a security boundary
 

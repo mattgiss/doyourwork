@@ -65,7 +65,7 @@ the vault (§4).
 | A3 | Custom domain | `doyourwork.today` (see `CNAME`) | Domain registrar | Registrar account login + 2FA |
 | A4 | DNS records | `A`/`ALIAS` → GitHub Pages | Registrar / DNS host | Same as A3 |
 | A5 | Hosting | GitHub Pages, served from `main` | GitHub | Re-enable in repo Settings → Pages |
-| A6 | Sync backend | Supabase project `ukshxdoqgwoxobjdclpx` | Supabase | Supabase account login (A7) |
+| A6 | Sync backend | Supabase project `omemognwvcnonnzjmcxm` (encrypted relay; the old project was deleted 9 Dec 2026) | Supabase | Supabase account login (A7) |
 | A7 | Supabase account | Project owner login | Supabase | Email + 2FA + backup codes |
 | A8 | Discord webhook | `DISCORD_WEBHOOK` (Actions secret) | Discord | Re-create webhook in the Discord channel |
 | A9 | Discord server | Notification server/channel | Discord | Server-owner account |
@@ -134,24 +134,7 @@ Each scenario is self-contained. Start from the symptom.
 
 ### 5.4 Supabase project lost, reset, or data corrupted
 
-The app **keeps working without Supabase** — this is a sync degradation, not an
-outage. To restore sync:
-
-1. If the project still exists: check it's not paused (free-tier projects pause
-   when idle) — open the Supabase dashboard and resume it.
-2. If the project/table is gone or must be rebuilt: in the Supabase **SQL
-   Editor**, run [`simple-logs-schema.sql`](../../simple-logs-schema.sql) to
-   recreate the `simple_logs` table, indexes, and RLS policies exactly.
-3. If you created a **new** project, update `SUPABASE_URL` and
-   `SUPABASE_ANON_KEY` in `index.html` (via PR), and disable/rotate keys on the
-   old project.
-4. Devices re-push their local logs on next sync; the
-   [`scripts/supabase-audit.sql`](../../scripts/supabase-audit.sql) and
-   `points-recovery` workflow can help reconcile (see KEDB / points recovery).
-
-**Backups:** periodically export `simple_logs` (Supabase dashboard → Table →
-Export CSV) and keep the file with the vault. Each device's `localStorage` is an
-independent copy of that device's history.
+The old project (`simple_logs`) was deleted on 9 Dec 2026; its last export is in iCloud Drive → DOYOURWORK → old-database-export-2026-12-09. The relay only carries encrypted copies of what the phones hold, so a lost relay project costs no data: set up a new one from `supabase/doyourwork/`, then link the phones again (Admin → Device → Phones), restoring a backup on the parent's phone first if needed.
 
 ### 5.5 Discord webhook compromised or broken
 
@@ -212,10 +195,10 @@ Prove the runbook works before you need it:
 - [ ] Confirm every vault item in §4 is present and current.
 - [ ] Confirm the domain expiry date and renewal reminder exist.
 - [ ] Verify a fresh `git clone` builds the site locally and loads.
-- [ ] Re-run `simple-logs-schema.sql` against a scratch Supabase project and
+- [ ] Run `supabase/doyourwork/*.sql` against a scratch Supabase project and
       confirm it creates cleanly (validates the recovery SQL).
 - [ ] Confirm the secondary contact (§6) can still reach the vault.
-- [ ] Take a fresh `simple_logs` CSV export and store it with the vault.
+- [ ] Save a fresh backup from the parent's phone (Admin → Device → Backup) and store it with the vault.
 
 Record the drill date in the [Continual Improvement Register](continual-improvement.md)
 and refresh this document's review date.
