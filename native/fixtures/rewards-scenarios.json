@@ -1,0 +1,2146 @@
+{
+ "generatedBy": "native/tools/rewards-scenarios.py",
+ "now": 1794411000000,
+ "timeZone": "UTC",
+ "goatBonusChoreId": "v1-beat-the-goat",
+ "titles": [
+  {
+   "name": "Beginner",
+   "minXp": 0
+  },
+  {
+   "name": "Getting Started",
+   "minXp": 400
+  },
+  {
+   "name": "Chore Learner",
+   "minXp": 600
+  },
+  {
+   "name": "Helper",
+   "minXp": 800
+  },
+  {
+   "name": "Hard Worker",
+   "minXp": 1200
+  },
+  {
+   "name": "Dedicated",
+   "minXp": 1600
+  },
+  {
+   "name": "Committed",
+   "minXp": 2000
+  },
+  {
+   "name": "Reliable",
+   "minXp": 2200
+  },
+  {
+   "name": "Dependable",
+   "minXp": 2400
+  },
+  {
+   "name": "Expert Helper",
+   "minXp": 2600
+  },
+  {
+   "name": "Pro",
+   "minXp": 2800
+  },
+  {
+   "name": "Advanced",
+   "minXp": 3000
+  },
+  {
+   "name": "Elite",
+   "minXp": 3200
+  },
+  {
+   "name": "Master",
+   "minXp": 3400
+  },
+  {
+   "name": "Veteran",
+   "minXp": 4000
+  },
+  {
+   "name": "Champion",
+   "minXp": 4400
+  },
+  {
+   "name": "Hero",
+   "minXp": 4800
+  },
+  {
+   "name": "All-Star",
+   "minXp": 5200
+  },
+  {
+   "name": "Super Star",
+   "minXp": 5600
+  },
+  {
+   "name": "Legend",
+   "minXp": 6000
+  },
+  {
+   "name": "Mythic",
+   "minXp": 7000
+  },
+  {
+   "name": "Epic",
+   "minXp": 8000
+  },
+  {
+   "name": "Immortal",
+   "minXp": 9000
+  },
+  {
+   "name": "Divine",
+   "minXp": 10000
+  },
+  {
+   "name": "Ultimate",
+   "minXp": 12000
+  }
+ ],
+ "badges": [
+  {
+   "id": "first-steps",
+   "measure": "chores",
+   "target": 1
+  },
+  {
+   "id": "getting-started",
+   "measure": "chores",
+   "target": 10
+  },
+  {
+   "id": "chore-champion",
+   "measure": "chores",
+   "target": 50
+  },
+  {
+   "id": "hundred-club",
+   "measure": "chores",
+   "target": 100
+  },
+  {
+   "id": "chore-master",
+   "measure": "chores",
+   "target": 250
+  },
+  {
+   "id": "chore-legend",
+   "measure": "chores",
+   "target": 500
+  },
+  {
+   "id": "point-starter",
+   "measure": "points",
+   "target": 40
+  },
+  {
+   "id": "point-collector",
+   "measure": "points",
+   "target": 200
+  },
+  {
+   "id": "point-master",
+   "measure": "points",
+   "target": 400
+  },
+  {
+   "id": "point-legend",
+   "measure": "points",
+   "target": 1000
+  },
+  {
+   "id": "first-goat",
+   "measure": "goatWins",
+   "target": 1
+  },
+  {
+   "id": "goat-dynasty",
+   "measure": "goatWins",
+   "target": 3
+  },
+  {
+   "id": "goat-domination",
+   "measure": "goatWins",
+   "target": 5
+  },
+  {
+   "id": "high-roller",
+   "measure": "bestWeek",
+   "target": 200
+  },
+  {
+   "id": "daily-dedication",
+   "measure": "longestStreak",
+   "target": 3
+  },
+  {
+   "id": "weekly-warrior",
+   "measure": "longestStreak",
+   "target": 7
+  },
+  {
+   "id": "unstoppable",
+   "measure": "longestStreak",
+   "target": 14
+  },
+  {
+   "id": "legendary",
+   "measure": "longestStreak",
+   "target": 30
+  },
+  {
+   "id": "early-bird",
+   "measure": "earlyBird",
+   "target": 5
+  },
+  {
+   "id": "night-owl",
+   "measure": "nightOwl",
+   "target": 5
+  },
+  {
+   "id": "speed-demon",
+   "measure": "mostInADay",
+   "target": 5
+  },
+  {
+   "id": "overachiever",
+   "measure": "personalBests",
+   "target": 3
+  }
+ ],
+ "titleVectors": [
+  {
+   "xp": 0,
+   "title": "Beginner",
+   "next": "Getting Started",
+   "toGo": 400
+  },
+  {
+   "xp": 1,
+   "title": "Beginner",
+   "next": "Getting Started",
+   "toGo": 399
+  },
+  {
+   "xp": 399,
+   "title": "Beginner",
+   "next": "Getting Started",
+   "toGo": 1
+  },
+  {
+   "xp": 400,
+   "title": "Getting Started",
+   "next": "Chore Learner",
+   "toGo": 200
+  },
+  {
+   "xp": 2400,
+   "title": "Dependable",
+   "next": "Expert Helper",
+   "toGo": 200
+  },
+  {
+   "xp": 2599,
+   "title": "Dependable",
+   "next": "Expert Helper",
+   "toGo": 1
+  },
+  {
+   "xp": 2600,
+   "title": "Expert Helper",
+   "next": "Pro",
+   "toGo": 200
+  },
+  {
+   "xp": 5999,
+   "title": "Super Star",
+   "next": "Legend",
+   "toGo": 1
+  },
+  {
+   "xp": 6000,
+   "title": "Legend",
+   "next": "Mythic",
+   "toGo": 1000
+  },
+  {
+   "xp": 6099,
+   "title": "Legend",
+   "next": "Mythic",
+   "toGo": 901
+  },
+  {
+   "xp": 11999,
+   "title": "Divine",
+   "next": "Ultimate",
+   "toGo": 1
+  },
+  {
+   "xp": 12000,
+   "title": "Ultimate",
+   "next": null,
+   "toGo": null
+  },
+  {
+   "xp": 50000,
+   "title": "Ultimate",
+   "next": null,
+   "toGo": null
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "empty",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [],
+   "dares": [],
+   "goatWeeks": [],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 0,
+     "stats": {
+      "chores": 0,
+      "points": 0,
+      "goatWins": 0,
+      "bestWeek": 0,
+      "longestStreak": 0,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 0,
+      "personalBests": 0
+     },
+     "earned": [],
+     "weekly": {}
+    },
+    {
+     "playerId": "2",
+     "xp": 0,
+     "stats": {
+      "chores": 0,
+      "points": 0,
+      "goatWins": 0,
+      "bestWeek": 0,
+      "longestStreak": 0,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 0,
+      "personalBests": 0
+     },
+     "earned": [],
+     "weekly": {}
+    }
+   ]
+  },
+  {
+   "name": "plain weeks, a tie, and this week not counted",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_1",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 30,
+     "status": "approved",
+     "timestamp": 1793620800000
+    },
+    {
+     "id": "rw_2",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1793707200000
+    },
+    {
+     "id": "rw_3",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "b",
+     "choreName": "b",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793016000000
+    },
+    {
+     "id": "rw_4",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "b",
+     "choreName": "b",
+     "points": 25,
+     "status": "approved",
+     "timestamp": 1793102400000
+    },
+    {
+     "id": "rw_5",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "c",
+     "choreName": "c",
+     "points": 15,
+     "status": "approved",
+     "timestamp": 1792411200000
+    },
+    {
+     "id": "rw_6",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "c",
+     "choreName": "c",
+     "points": 15,
+     "status": "approved",
+     "timestamp": 1792497600000
+    },
+    {
+     "id": "rw_7",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "d",
+     "choreName": "d",
+     "points": 50,
+     "status": "approved",
+     "timestamp": 1794312000000
+    },
+    {
+     "id": "rw_8",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "d",
+     "choreName": "d",
+     "points": 5,
+     "status": "approved",
+     "timestamp": 1794398400000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-10-19",
+     "winners": [
+      "1",
+      "2"
+     ],
+     "points": 15,
+     "bonus": false
+    },
+    {
+     "week": "2026-10-26",
+     "winners": [
+      "2"
+     ],
+     "points": 25,
+     "bonus": false
+    },
+    {
+     "week": "2026-11-02",
+     "winners": [
+      "1"
+     ],
+     "points": 30,
+     "bonus": false
+    }
+   ],
+   "leaders": [
+    "1"
+   ],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 105,
+     "stats": {
+      "chores": 4,
+      "points": 105,
+      "goatWins": 2,
+      "bestWeek": 50,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 2
+     },
+     "earned": [
+      "first-steps",
+      "point-starter",
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-11-09": 50,
+      "2026-11-02": 30,
+      "2026-10-26": 10,
+      "2026-10-19": 15
+     }
+    },
+    {
+     "playerId": "2",
+     "xp": 65,
+     "stats": {
+      "chores": 4,
+      "points": 65,
+      "goatWins": 2,
+      "bestWeek": 25,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 1
+     },
+     "earned": [
+      "first-steps",
+      "point-starter",
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-11-09": 5,
+      "2026-11-02": 20,
+      "2026-10-26": 25,
+      "2026-10-19": 15
+     }
+    }
+   ]
+  },
+  {
+   "name": "sync duplicates and pending/rejected don't count",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_9",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1793620800000
+    },
+    {
+     "id": "rw_10",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1793624400000
+    },
+    {
+     "id": "rw_11",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1793628000000
+    },
+    {
+     "id": "rw_12",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 30,
+     "status": "pending",
+     "timestamp": 1793707200000
+    },
+    {
+     "id": "rw_13",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "b",
+     "choreName": "b",
+     "points": 15,
+     "status": "approved",
+     "timestamp": 1793707200000
+    },
+    {
+     "id": "rw_14",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "c",
+     "choreName": "c",
+     "points": 50,
+     "status": "rejected",
+     "timestamp": 1793707200000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-11-02",
+     "winners": [
+      "1"
+     ],
+     "points": 20,
+     "bonus": false
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 20,
+     "stats": {
+      "chores": 1,
+      "points": 20,
+      "goatWins": 1,
+      "bestWeek": 20,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-steps",
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-11-02": 20
+     }
+    },
+    {
+     "playerId": "2",
+     "xp": 15,
+     "stats": {
+      "chores": 1,
+      "points": 15,
+      "goatWins": 0,
+      "bestWeek": 15,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-steps"
+     ],
+     "weekly": {
+      "2026-11-02": 15
+     }
+    }
+   ]
+  },
+  {
+   "name": "weekly bonus decides its week, without counting twice",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_15",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793620800000
+    },
+    {
+     "id": "rw_16",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "v1-beat-the-goat",
+     "choreName": "v1-beat-the-goat",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1793649600000
+    },
+    {
+     "id": "rw_17",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 40,
+     "status": "approved",
+     "timestamp": 1793707200000
+    },
+    {
+     "id": "rw_18",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "b",
+     "choreName": "b",
+     "points": 40,
+     "status": "approved",
+     "timestamp": 1793016000000
+    },
+    {
+     "id": "rw_19",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "b",
+     "choreName": "b",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793016000000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-10-26",
+     "winners": [
+      "2"
+     ],
+     "points": 40,
+     "bonus": false
+    },
+    {
+     "week": "2026-11-02",
+     "winners": [
+      "1"
+     ],
+     "points": 30,
+     "bonus": true
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 40,
+     "stats": {
+      "chores": 2,
+      "points": 40,
+      "goatWins": 1,
+      "bestWeek": 30,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 1
+     },
+     "earned": [
+      "first-steps",
+      "point-starter",
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-11-02": 30,
+      "2026-10-26": 10
+     }
+    },
+    {
+     "playerId": "2",
+     "xp": 80,
+     "stats": {
+      "chores": 2,
+      "points": 80,
+      "goatWins": 1,
+      "bestWeek": 40,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-steps",
+      "point-starter",
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-11-02": 40,
+      "2026-10-26": 40
+     }
+    }
+   ]
+  },
+  {
+   "name": "both got the weekly bonus",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_20",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "v1-beat-the-goat",
+     "choreName": "v1-beat-the-goat",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1792411200000
+    },
+    {
+     "id": "rw_21",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "v1-beat-the-goat",
+     "choreName": "v1-beat-the-goat",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1792497600000
+    },
+    {
+     "id": "rw_22",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "x",
+     "choreName": "x",
+     "points": 5,
+     "status": "approved",
+     "timestamp": 1792497600000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-10-19",
+     "winners": [
+      "1",
+      "2"
+     ],
+     "points": 25,
+     "bonus": true
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 20,
+     "stats": {
+      "chores": 0,
+      "points": 20,
+      "goatWins": 1,
+      "bestWeek": 20,
+      "longestStreak": 0,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 0,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-10-19": 20
+     }
+    },
+    {
+     "playerId": "2",
+     "xp": 25,
+     "stats": {
+      "chores": 1,
+      "points": 25,
+      "goatWins": 1,
+      "bestWeek": 25,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-steps",
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-10-19": 25
+     }
+    }
+   ]
+  },
+  {
+   "name": "bonus with no chores that week",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_23",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "v1-beat-the-goat",
+     "choreName": "v1-beat-the-goat",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1791806400000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-10-12",
+     "winners": [
+      "2"
+     ],
+     "points": 20,
+     "bonus": true
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 0,
+     "stats": {
+      "chores": 0,
+      "points": 0,
+      "goatWins": 0,
+      "bestWeek": 0,
+      "longestStreak": 0,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 0,
+      "personalBests": 0
+     },
+     "earned": [],
+     "weekly": {}
+    },
+    {
+     "playerId": "2",
+     "xp": 20,
+     "stats": {
+      "chores": 0,
+      "points": 20,
+      "goatWins": 1,
+      "bestWeek": 20,
+      "longestStreak": 0,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 0,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-10-12": 20
+     }
+    }
+   ]
+  },
+  {
+   "name": "dare points decide a week",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_24",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 20,
+     "status": "approved",
+     "timestamp": 1793620800000
+    },
+    {
+     "id": "rw_25",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 15,
+     "status": "approved",
+     "timestamp": 1793707200000
+    },
+    {
+     "id": "rw_26",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "b",
+     "choreName": "b",
+     "points": 5,
+     "status": "approved",
+     "timestamp": 1793966400000
+    },
+    {
+     "id": "rw_27",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "c",
+     "choreName": "c",
+     "points": 0,
+     "status": "approved",
+     "timestamp": 1794139200000
+    }
+   ],
+   "dares": [
+    {
+     "from": "2",
+     "target": "1",
+     "choreId": "c",
+     "day": "2026-11-08"
+    },
+    {
+     "from": "2",
+     "target": "1",
+     "choreId": "zzz",
+     "day": "2026-11-07"
+    }
+   ],
+   "goatWeeks": [
+    {
+     "week": "2026-11-02",
+     "winners": [
+      "2"
+     ],
+     "points": 30,
+     "bonus": false
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 25,
+     "stats": {
+      "chores": 2,
+      "points": 25,
+      "goatWins": 0,
+      "bestWeek": 25,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-steps"
+     ],
+     "weekly": {
+      "2026-11-02": 25
+     }
+    },
+    {
+     "playerId": "2",
+     "xp": 30,
+     "stats": {
+      "chores": 2,
+      "points": 30,
+      "goatWins": 1,
+      "bestWeek": 30,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-steps",
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-11-02": 30
+     }
+    }
+   ]
+  },
+  {
+   "name": "non-players and players with nothing",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_28",
+     "playerId": "3",
+     "playerName": "push",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 99,
+     "status": "approved",
+     "timestamp": 1793620800000
+    },
+    {
+     "id": "rw_29",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "a",
+     "choreName": "a",
+     "points": 1,
+     "status": "approved",
+     "timestamp": 1793620800000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-11-02",
+     "winners": [
+      "1"
+     ],
+     "points": 1,
+     "bonus": false
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 1,
+     "stats": {
+      "chores": 1,
+      "points": 1,
+      "goatWins": 1,
+      "bestWeek": 1,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-steps",
+      "first-goat"
+     ],
+     "weekly": {
+      "2026-11-02": 1
+     }
+    },
+    {
+     "playerId": "2",
+     "xp": 0,
+     "stats": {
+      "chores": 0,
+      "points": 0,
+      "goatWins": 0,
+      "bestWeek": 0,
+      "longestStreak": 0,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 0,
+      "personalBests": 0
+     },
+     "earned": [],
+     "weekly": {}
+    }
+   ]
+  },
+  {
+   "name": "badges: streaks, early and late, busy day, personal bests",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_30",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1790928000000
+    },
+    {
+     "id": "rw_31",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791054000000
+    },
+    {
+     "id": "rw_32",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791100800000
+    },
+    {
+     "id": "rw_33",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791187200000
+    },
+    {
+     "id": "rw_34",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791313200000
+    },
+    {
+     "id": "rw_35",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791360000000
+    },
+    {
+     "id": "rw_36",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791446400000
+    },
+    {
+     "id": "rw_37",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791572400000
+    },
+    {
+     "id": "rw_38",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791619200000
+    },
+    {
+     "id": "rw_39",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791705600000
+    },
+    {
+     "id": "rw_40",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791831600000
+    },
+    {
+     "id": "rw_41",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791878400000
+    },
+    {
+     "id": "rw_42",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1791964800000
+    },
+    {
+     "id": "rw_43",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792090800000
+    },
+    {
+     "id": "rw_44",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792137600000
+    },
+    {
+     "id": "rw_45",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792224000000
+    },
+    {
+     "id": "rw_46",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792350000000
+    },
+    {
+     "id": "rw_47",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792396800000
+    },
+    {
+     "id": "rw_48",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792483200000
+    },
+    {
+     "id": "rw_49",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792609200000
+    },
+    {
+     "id": "rw_50",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792656000000
+    },
+    {
+     "id": "rw_51",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792742400000
+    },
+    {
+     "id": "rw_52",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792868400000
+    },
+    {
+     "id": "rw_53",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1792915200000
+    },
+    {
+     "id": "rw_54",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793001600000
+    },
+    {
+     "id": "rw_55",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793127600000
+    },
+    {
+     "id": "rw_56",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793174400000
+    },
+    {
+     "id": "rw_57",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793260800000
+    },
+    {
+     "id": "rw_58",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793386800000
+    },
+    {
+     "id": "rw_59",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793433600000
+    },
+    {
+     "id": "rw_60",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793520000000
+    },
+    {
+     "id": "rw_61",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793646000000
+    },
+    {
+     "id": "rw_62",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793692800000
+    },
+    {
+     "id": "rw_63",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793779200000
+    },
+    {
+     "id": "rw_64",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793905200000
+    },
+    {
+     "id": "rw_65",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "s",
+     "choreName": "s",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1793952000000
+    },
+    {
+     "id": "rw_66",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "busy7",
+     "choreName": "busy7",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1794121200000
+    },
+    {
+     "id": "rw_67",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "busy9",
+     "choreName": "busy9",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1794128400000
+    },
+    {
+     "id": "rw_68",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "busy13",
+     "choreName": "busy13",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1794142800000
+    },
+    {
+     "id": "rw_69",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "busy18",
+     "choreName": "busy18",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1794160800000
+    },
+    {
+     "id": "rw_70",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "busy21",
+     "choreName": "busy21",
+     "points": 10,
+     "status": "approved",
+     "timestamp": 1794171600000
+    },
+    {
+     "id": "rw_71",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w0",
+     "choreName": "w0",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1789214400000
+    },
+    {
+     "id": "rw_72",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w0",
+     "choreName": "w0",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1789819200000
+    },
+    {
+     "id": "rw_73",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w1",
+     "choreName": "w1",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1789819200000
+    },
+    {
+     "id": "rw_74",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w0",
+     "choreName": "w0",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1790424000000
+    },
+    {
+     "id": "rw_75",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w0",
+     "choreName": "w0",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1791028800000
+    },
+    {
+     "id": "rw_76",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w1",
+     "choreName": "w1",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1791028800000
+    },
+    {
+     "id": "rw_77",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w2",
+     "choreName": "w2",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1791028800000
+    },
+    {
+     "id": "rw_78",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w0",
+     "choreName": "w0",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1791633600000
+    },
+    {
+     "id": "rw_79",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w1",
+     "choreName": "w1",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1791633600000
+    },
+    {
+     "id": "rw_80",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w2",
+     "choreName": "w2",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1791633600000
+    },
+    {
+     "id": "rw_81",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w3",
+     "choreName": "w3",
+     "points": 60,
+     "status": "approved",
+     "timestamp": 1791633600000
+    },
+    {
+     "id": "rw_82",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "first",
+     "choreName": "first",
+     "points": 30,
+     "status": "approved",
+     "timestamp": 1788350400000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-08-31",
+     "winners": [
+      "2"
+     ],
+     "points": 30,
+     "bonus": false
+    },
+    {
+     "week": "2026-09-07",
+     "winners": [
+      "2"
+     ],
+     "points": 60,
+     "bonus": false
+    },
+    {
+     "week": "2026-09-14",
+     "winners": [
+      "2"
+     ],
+     "points": 120,
+     "bonus": false
+    },
+    {
+     "week": "2026-09-21",
+     "winners": [
+      "2"
+     ],
+     "points": 60,
+     "bonus": false
+    },
+    {
+     "week": "2026-09-28",
+     "winners": [
+      "2"
+     ],
+     "points": 180,
+     "bonus": false
+    },
+    {
+     "week": "2026-10-05",
+     "winners": [
+      "2"
+     ],
+     "points": 240,
+     "bonus": false
+    },
+    {
+     "week": "2026-10-12",
+     "winners": [
+      "1"
+     ],
+     "points": 70,
+     "bonus": false
+    },
+    {
+     "week": "2026-10-19",
+     "winners": [
+      "1"
+     ],
+     "points": 70,
+     "bonus": false
+    },
+    {
+     "week": "2026-10-26",
+     "winners": [
+      "1"
+     ],
+     "points": 70,
+     "bonus": false
+    },
+    {
+     "week": "2026-11-02",
+     "winners": [
+      "1"
+     ],
+     "points": 100,
+     "bonus": false
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 715,
+     "stats": {
+      "chores": 41,
+      "points": 715,
+      "goatWins": 4,
+      "bestWeek": 100,
+      "longestStreak": 36,
+      "earlyBird": 26,
+      "nightOwl": 14,
+      "mostInADay": 5,
+      "personalBests": 2
+     },
+     "earned": [
+      "first-steps",
+      "getting-started",
+      "point-starter",
+      "point-collector",
+      "point-master",
+      "first-goat",
+      "goat-dynasty",
+      "daily-dedication",
+      "weekly-warrior",
+      "unstoppable",
+      "legendary",
+      "early-bird",
+      "night-owl",
+      "speed-demon"
+     ],
+     "weekly": {
+      "2026-11-02": 100,
+      "2026-10-26": 70,
+      "2026-10-19": 70,
+      "2026-10-12": 70,
+      "2026-10-05": 70,
+      "2026-09-28": 30
+     }
+    },
+    {
+     "playerId": "2",
+     "xp": 690,
+     "stats": {
+      "chores": 12,
+      "points": 690,
+      "goatWins": 6,
+      "bestWeek": 240,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 4,
+      "personalBests": 4
+     },
+     "earned": [
+      "first-steps",
+      "getting-started",
+      "point-starter",
+      "point-collector",
+      "point-master",
+      "first-goat",
+      "goat-dynasty",
+      "goat-domination",
+      "high-roller",
+      "overachiever"
+     ],
+     "weekly": {
+      "2026-10-05": 240,
+      "2026-09-28": 180,
+      "2026-09-21": 60,
+      "2026-09-14": 120,
+      "2026-09-07": 60,
+      "2026-08-31": 30
+     }
+    }
+   ]
+  },
+  {
+   "name": "titles along the ladder",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_83",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "l0",
+     "choreName": "l0",
+     "points": 40,
+     "status": "approved",
+     "timestamp": 1777118400000
+    },
+    {
+     "id": "rw_84",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "l1",
+     "choreName": "l1",
+     "points": 160,
+     "status": "approved",
+     "timestamp": 1777377600000
+    },
+    {
+     "id": "rw_85",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "l2",
+     "choreName": "l2",
+     "points": 200,
+     "status": "approved",
+     "timestamp": 1777636800000
+    },
+    {
+     "id": "rw_86",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "l3",
+     "choreName": "l3",
+     "points": 400,
+     "status": "approved",
+     "timestamp": 1777896000000
+    },
+    {
+     "id": "rw_87",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "l4",
+     "choreName": "l4",
+     "points": 1500,
+     "status": "approved",
+     "timestamp": 1778155200000
+    },
+    {
+     "id": "rw_88",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "l5",
+     "choreName": "l5",
+     "points": 4000,
+     "status": "approved",
+     "timestamp": 1778414400000
+    },
+    {
+     "id": "rw_89",
+     "playerId": "1",
+     "playerName": "bekindhearted",
+     "choreId": "l6",
+     "choreName": "l6",
+     "points": 7000,
+     "status": "approved",
+     "timestamp": 1778673600000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-04-20",
+     "winners": [
+      "1"
+     ],
+     "points": 40,
+     "bonus": false
+    },
+    {
+     "week": "2026-04-27",
+     "winners": [
+      "1"
+     ],
+     "points": 360,
+     "bonus": false
+    },
+    {
+     "week": "2026-05-04",
+     "winners": [
+      "1"
+     ],
+     "points": 5900,
+     "bonus": false
+    },
+    {
+     "week": "2026-05-11",
+     "winners": [
+      "1"
+     ],
+     "points": 7000,
+     "bonus": false
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 13300,
+     "stats": {
+      "chores": 7,
+      "points": 13300,
+      "goatWins": 4,
+      "bestWeek": 7000,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 3
+     },
+     "earned": [
+      "first-steps",
+      "point-starter",
+      "point-collector",
+      "point-master",
+      "point-legend",
+      "first-goat",
+      "goat-dynasty",
+      "high-roller",
+      "overachiever"
+     ],
+     "weekly": {
+      "2026-05-11": 7000,
+      "2026-05-04": 5900,
+      "2026-04-27": 360,
+      "2026-04-20": 40
+     }
+    },
+    {
+     "playerId": "2",
+     "xp": 0,
+     "stats": {
+      "chores": 0,
+      "points": 0,
+      "goatWins": 0,
+      "bestWeek": 0,
+      "longestStreak": 0,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 0,
+      "personalBests": 0
+     },
+     "earned": [],
+     "weekly": {}
+    }
+   ]
+  },
+  {
+   "name": "a big first week blocks later personal bests",
+   "playerIds": [
+    "1",
+    "2"
+   ],
+   "logs": [
+    {
+     "id": "rw_90",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "big",
+     "choreName": "big",
+     "points": 500,
+     "status": "approved",
+     "timestamp": 1788350400000
+    },
+    {
+     "id": "rw_91",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w0",
+     "choreName": "w0",
+     "points": 100,
+     "status": "approved",
+     "timestamp": 1789214400000
+    },
+    {
+     "id": "rw_92",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w1",
+     "choreName": "w1",
+     "points": 101,
+     "status": "approved",
+     "timestamp": 1789819200000
+    },
+    {
+     "id": "rw_93",
+     "playerId": "2",
+     "playerName": "megadinolava",
+     "choreId": "w2",
+     "choreName": "w2",
+     "points": 102,
+     "status": "approved",
+     "timestamp": 1790424000000
+    }
+   ],
+   "dares": [],
+   "goatWeeks": [
+    {
+     "week": "2026-08-31",
+     "winners": [
+      "2"
+     ],
+     "points": 500,
+     "bonus": false
+    },
+    {
+     "week": "2026-09-07",
+     "winners": [
+      "2"
+     ],
+     "points": 100,
+     "bonus": false
+    },
+    {
+     "week": "2026-09-14",
+     "winners": [
+      "2"
+     ],
+     "points": 101,
+     "bonus": false
+    },
+    {
+     "week": "2026-09-21",
+     "winners": [
+      "2"
+     ],
+     "points": 102,
+     "bonus": false
+    }
+   ],
+   "leaders": [],
+   "players": [
+    {
+     "playerId": "1",
+     "xp": 0,
+     "stats": {
+      "chores": 0,
+      "points": 0,
+      "goatWins": 0,
+      "bestWeek": 0,
+      "longestStreak": 0,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 0,
+      "personalBests": 0
+     },
+     "earned": [],
+     "weekly": {}
+    },
+    {
+     "playerId": "2",
+     "xp": 803,
+     "stats": {
+      "chores": 4,
+      "points": 803,
+      "goatWins": 4,
+      "bestWeek": 500,
+      "longestStreak": 1,
+      "earlyBird": 0,
+      "nightOwl": 0,
+      "mostInADay": 1,
+      "personalBests": 0
+     },
+     "earned": [
+      "first-steps",
+      "point-starter",
+      "point-collector",
+      "point-master",
+      "first-goat",
+      "goat-dynasty",
+      "high-roller"
+     ],
+     "weekly": {
+      "2026-09-21": 102,
+      "2026-09-14": 101,
+      "2026-09-07": 100,
+      "2026-08-31": 500
+     }
+    }
+   ]
+  }
+ ]
+}

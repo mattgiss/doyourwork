@@ -181,6 +181,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun totalXp(playerId: String, logs: List<ChoreLog>, state: Map<String, LocalEntry>): Int =
         Engine.xp(playerId, logs, zone) + Engine.dareXp(playerId, dares(state), logs, today(), zone)
 
+    // ─── GOAT of the week and badges ────────────────────────────────────────
+
+    /** Every finished week's GOAT among the people who do chores, oldest first. */
+    fun goatWeeks(logs: List<ChoreLog>, state: Map<String, LocalEntry>): List<com.doyourwork.app.engine.GoatWeek> =
+        com.doyourwork.app.engine.Rewards.goatWeeks(store.family.value.players.map { it.id }, logs, dares(state), today(), zone)
+
+    /** Who's out in front this week so far. */
+    fun weekLeaders(logs: List<ChoreLog>, state: Map<String, LocalEntry>): List<String> =
+        com.doyourwork.app.engine.Rewards.leaders(store.family.value.players.map { it.id }, logs, dares(state), today(), zone)
+
+    /** What badges are measured on, for one player, given the family's GOAT weeks. */
+    fun rewardStats(playerId: String, weeks: List<com.doyourwork.app.engine.GoatWeek>, logs: List<ChoreLog>, state: Map<String, LocalEntry>) =
+        com.doyourwork.app.engine.Rewards.stats(playerId, totalXp(playerId, logs, state), weeks, logs, dares(state), today(), zone)
+
     /**
      * True when the player has something in today that's awaiting a parent or approved. A day
      * where everything was rejected doesn't count as submitted.

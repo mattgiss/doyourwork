@@ -260,6 +260,19 @@ final class AppStore: ObservableObject {
         Engine.xp(playerId: playerId, logs: logs, calendar: calendar) + Engine.dareXp(playerId: playerId, dares: dares, logs: logs, today: todayKey, calendar: calendar)
     }
     func rank(_ playerId: String) -> Rank { Engine.rank(xp: totalXp(playerId)) }
+    /// "v3.2 · Legend": their version and title, from the same points.
+    func rankLine(_ playerId: String) -> String { Rewards.rankLine(xp: totalXp(playerId)) }
+
+    // MARK: GOAT of the week and badges
+
+    /// Every finished week's GOAT among the people who do chores, oldest first.
+    var goatWeeks: [GoatWeek] { Rewards.goatWeeks(playerIds: players.map(\.id), logs: logs, dares: dares, now: Date(), calendar: calendar) }
+    /// Who's out in front this week so far.
+    var weekLeaders: [String] { Rewards.leaders(playerIds: players.map(\.id), logs: logs, dares: dares, now: Date(), calendar: calendar) }
+    /// What badges are measured on, for one player. Pass `goatWeeks` when it's already to hand.
+    func rewardStats(_ playerId: String, weeks: [GoatWeek]? = nil) -> RewardStats {
+        Rewards.stats(playerId: playerId, xp: totalXp(playerId), weeks: weeks ?? goatWeeks, logs: logs, dares: dares, now: Date(), calendar: calendar)
+    }
 
     /// Points this week, for the leaderboard.
     func weekPoints(_ playerId: String) -> Int {

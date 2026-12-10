@@ -21,6 +21,7 @@ struct PlayerView: View {
     @State private var editingDisplayName = false
     @State private var displayNameDraft = ""
     @State private var editingMember = false
+    @State private var showingHistory = false
 
     var body: some View {
         let card = store.card(for: player.id)
@@ -73,7 +74,8 @@ struct PlayerView: View {
                             .buttonStyle(.plain)
                             .accessibilityHint("Changes your display name")
                         }
-                        Text("\(store.rank(player.id).version) · \(Phrase.count(store.weekPoints(player.id), "point")) this week").font(.app(.caption)).fontWeight(.semibold).opacity(0.85)
+                        Text("\(store.rankLine(player.id)) · \(Phrase.count(store.weekPoints(player.id), "point")) this week").font(.app(.caption)).fontWeight(.semibold).opacity(0.85)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }
                     Spacer(minLength: 8)
                     if !bonusPicking && !daring {
@@ -103,7 +105,14 @@ struct PlayerView: View {
                         .accessibilityLabel("Edit \(store.shownName(player))").accessibilityIdentifier("edit-person")
                     }
                 }
-                CompactStats(rank: store.rank(player.id), streak: store.streak(player.id))
+                // Tapping the xp bar opens their history: rank, GOAT weeks and badges.
+                Button { fb.tap(); showingHistory = true } label: {
+                    CompactStats(rank: store.rank(player.id), streak: store.streak(player.id),
+                                 goatWins: Rewards.goatWins(playerId: player.id, weeks: store.goatWeeks))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows your rank, GOAT weeks and badges")
+                .accessibilityIdentifier("history")
                 if let picking {
                     PickerControls(playerId: player.id, pool: picking.pool, bonus: picking.bonus, due: due) { chosen in
                         if picking.bonus { store.logBonus(player, chosen); fb.submit(); bonusPicking = false }
@@ -133,6 +142,7 @@ struct PlayerView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $editingMember) { MemberEditor(member: player).appChrome(store, fb) }
+        .sheet(isPresented: $showingHistory) { HistoryView(player: player).appChrome(store, fb) }
         .alert("Display name", isPresented: $editingDisplayName) {
             TextField("Anything you like", text: $displayNameDraft)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -485,11 +495,12 @@ private struct CardRunView: View {
     }
 }
 
-/// The xp bar with the streak and what's left to the next version, small enough that the chores
-/// below get most of the screen.
+/// The xp bar with the streak, GOAT wins and what's left to the next version, small enough that the
+/// chores below get most of the screen. Tapping it opens their history.
 private struct CompactStats: View {
     let rank: Rank
     let streak: Int
+    var goatWins = 0
     var body: some View {
         VStack(spacing: 4) {
             GeometryReader { g in
@@ -503,7 +514,9 @@ private struct CompactStats: View {
             HStack {
                 Text(streak == 0 ? "No streak yet" : "\(streak)-day streak · \(String(format: "%.1f", Engine.momentumMult(streak)))x points")
                 Spacer()
+                if goatWins > 0 { Text("🐐 \(goatWins)").accessibilityLabel("GOAT \(Phrase.count(goatWins, "time"))") }
                 Text("\(rank.into) of \(rank.need) xp to \(rank.nextVersion)")
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
             }
             .font(.app(.caption2)).fontWeight(.semibold).opacity(0.85)
         }

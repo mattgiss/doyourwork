@@ -21,8 +21,8 @@ android {
         applicationId = "com.gyattchores.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 31
-        versionName = "1.9"
+        versionCode = 32
+        versionName = "1.9.1"
     }
 
     // The Play Store upload key. Its password lives outside the repo, in

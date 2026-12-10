@@ -146,6 +146,9 @@ fun ProfileHeader(
     val week = Engine.weekPoints(player.id, logs, vm.dares(shared), vm.today(), vm.zone)
     val progress by animateFloatAsState(rank.pct / 100f, tween(700), label = "xp")
     val fb = LocalFeedback.current
+    val family by vm.store.family.collectAsState()
+    val goatWins = remember(logs, shared, family, player.id) { com.doyourwork.app.engine.Rewards.goatWins(player.id, vm.goatWeeks(logs, shared)) }
+    var showingHistory by remember { mutableStateOf(false) }
     val heat = Palette.HEAT
     val ink = heat.ink
     Column(Modifier.padding(horizontal = Gap).padding(top = Gap, bottom = 4.dp).fillMaxWidth().clip(CardShape).background(heat.stops[0])
@@ -160,8 +163,8 @@ fun ProfileHeader(
                 Text(when { bonus -> "${player.shownName} · bonus"; daring -> "Dare ${player.shownName}"; else -> player.shownName }, style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Black, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable(enabled = !bonus && !daring, onClickLabel = "change your display name") { fb.tap(); onName() })
-                Text("${rank.version} · ${Phrase.count(week, "point")} this week", style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.85f), maxLines = 1)
+                FitText("${com.doyourwork.app.engine.Rewards.rankLine(vm.totalXp(player.id, logs, shared))} · ${Phrase.count(week, "point")} this week",
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.85f))
             }
             if (!bonus && !daring) {
                 if (onEditLook != null) Box(Modifier.padding(start = 6.dp).size(40.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f))
@@ -181,15 +184,21 @@ fun ProfileHeader(
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(5.dp).clip(CircleShape).background(ink.copy(alpha = 0.25f))) {
-            Box(Modifier.fillMaxWidth(progress).height(5.dp).clip(CircleShape).background(ink))
+        // Tapping the xp bar opens their history: rank, GOAT weeks and badges.
+        Column(Modifier.clickable(onClickLabel = "show rank, GOAT weeks and badges") { fb.tap(); showingHistory = true }.testTag("history")) {
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(5.dp).clip(CircleShape).background(ink.copy(alpha = 0.25f))) {
+                Box(Modifier.fillMaxWidth(progress).height(5.dp).clip(CircleShape).background(ink))
+            }
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (streak == 0) "No streak yet" else "$streak-day streak · ${"%.1f".format(Engine.momentumMult(streak))}x points",
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
+                if (goatWins > 0) Text("🐐 $goatWins  ", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                    color = ink.copy(alpha = 0.85f), modifier = Modifier.semantics { contentDescription = "GOAT ${Phrase.count(goatWins, "time")}" })
+                Text("${rank.into} of ${rank.need} xp to ${rank.nextVersion} ›", style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.85f))
+            }
         }
-        Row(Modifier.padding(top = 4.dp)) {
-            Text(if (streak == 0) "No streak yet" else "$streak-day streak · ${"%.1f".format(Engine.momentumMult(streak))}x points",
-                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
-            Text("${rank.into} of ${rank.need} xp to ${rank.nextVersion}", style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.85f))
-        }
+        if (showingHistory) HistorySheet(vm, player, logs) { showingHistory = false }
         extra?.invoke(this)
     }
 }

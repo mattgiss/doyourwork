@@ -20,3 +20,5 @@ How to keep it:
 ## Next build
 
 New: add your own chores. Under the chores in your list, tap "Add your own", say what you'll do and pick how long (5 to 25 minutes). It goes on your card, and only you see it. An admin still approves it when you send your card. Please try one, send your card, and tell us if anything about it was confusing.
+
+Also new: tap the points bar on a profile for your history: your rank and title (like v3.2 · Legend), the weeks you were GOAT, and 22 badges, old chores count. Tell us if one looks wrong.
