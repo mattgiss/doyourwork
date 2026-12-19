@@ -30,6 +30,7 @@ import com.doyourwork.app.model.Dare
 import com.doyourwork.app.sync.DemoRelayFamily
 import com.doyourwork.app.sync.FamilyKeys
 import com.doyourwork.app.sync.JoinCode
+import com.doyourwork.app.sync.JoinFailure
 import com.doyourwork.app.sync.MemoryRelay
 import com.doyourwork.app.sync.MemoryRelayVault
 import com.doyourwork.app.sync.Relay
@@ -337,7 +338,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (text == null) return@withContext null
         val code = try { JoinCode.parse(text) } catch (e: Exception) { return@withContext "That isn't a DOYOURWORK code." }
         val r = Relay(code.keys, vault.sessions, relayConfig(), http = relayHttp())
-        val ok = try { r.join(code) } catch (e: Exception) { return@withContext OFFLINE }
+        val ok = try { r.join(code) } catch (e: Exception) { return@withContext JoinFailure.of(e).message }
         if (!ok) return@withContext "That code has expired or was already used. Ask for a new one."
         vault.saveKeys(code.keys)
         transport.incrementAndGet()
@@ -744,7 +745,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_RESTORED = "restored_backups"
         /** Where the puzzle and snake, since moved to apps of their own, kept levels, time played and best scores. */
         val LEGACY_GAME_PREFS = listOf("puzzle", "puzzle_time", "snake")
-        const val OFFLINE = "Can't reach the server. Check the connection and try again."
+        val OFFLINE = JoinFailure.Offline.message
     }
 }
 
