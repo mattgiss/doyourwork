@@ -52,6 +52,8 @@ public struct URLSessionHTTP: RelayHTTP {
 
 public enum RelayError: Error, Equatable {
     case http(Int, String)
+    /// The anonymous sign-in (or its refresh) was turned down, so callers can tell it from a refused request.
+    case signIn(Int, String)
     case badResponse
 }
 
@@ -302,7 +304,7 @@ public actor RelayClient: LogAPI, StateAPI {
 
     private func auth(_ path: String, body: Data) async throws -> RelaySession {
         let (data, code) = try await send("POST", path, body: body, token: nil, prefer: nil)
-        guard (200...299).contains(code) else { throw RelayError.http(code, String(decoding: data.prefix(300), as: UTF8.self)) }
+        guard (200...299).contains(code) else { throw RelayError.signIn(code, String(decoding: data.prefix(300), as: UTF8.self)) }
         let r = try JSONDecoder().decode(AuthResponse.self, from: data)
         let s = RelaySession(accessToken: r.access_token, refreshToken: r.refresh_token,
                              expiresAt: Int64(now().timeIntervalSince1970) + r.expires_in, userId: r.user.id)

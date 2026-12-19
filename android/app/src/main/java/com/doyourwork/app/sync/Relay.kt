@@ -16,7 +16,10 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.OffsetDateTime
 
-class HttpStatusException(val code: Int, body: String) : java.io.IOException("HTTP $code: ${body.take(200)}")
+open class HttpStatusException(val code: Int, body: String) : java.io.IOException("HTTP $code: ${body.take(200)}")
+
+/** The anonymous sign-in (or its refresh) was turned down, so callers can tell it from a refused request. */
+class SignInException(code: Int, body: String) : HttpStatusException(code, body)
 
 /** Where a relay lives. The real one (the DOYOURWORK Supabase project) is in [Servers]. */
 data class RelayConfig(val url: String, val publishableKey: String)
@@ -274,7 +277,7 @@ class Relay(
 
     private fun auth(path: String, body: String): RelaySession {
         val (code, text) = send("POST", path, body, null, null)
-        if (code !in 200..299) throw HttpStatusException(code, text)
+        if (code !in 200..299) throw SignInException(code, text)
         val r = json.decodeFromString<AuthResponse>(text)
         return RelaySession(r.accessToken, r.refreshToken, now() / 1000 + r.expiresIn, r.user.id).also { sessions.save(it) }
     }

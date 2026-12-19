@@ -63,6 +63,9 @@ Joining works between iPhone, iPad and Android in any mix.
   token's hash, that it hasn't expired, and that it hasn't been used, then adds the calling
   device. Making a token is `create_join_token(household_id)`, allowed only for existing members.
   The admin-code check happens in the app, before it calls this.
+  When a join fails, both apps say why (`JoinFailure` in DoYourWorkCore and in Android's `sync`):
+  no connection, too many tries (429), sign-in refused, join refused, server error, or an answer
+  they can't read. Only the first says "Can't reach the server".
 - **The server also sees** device IP addresses and request times, like any server. Say so in the
   privacy policy.
 

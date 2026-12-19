@@ -20,3 +20,5 @@ How to keep it:
 ## Next build
 
 New: add your own chores. Under the chores in your list, tap "Add your own", say what you'll do and pick how long (5 to 25 minutes). It goes on your card, and only you see it. An admin still approves it when you send your card. Please try one, send your card, and tell us if anything about it was confusing.
+
+Joining a family by QR code now says why it failed (too many tries, sign-in refused, a server problem) instead of always "Can't reach the server". If it fails, send us the message.

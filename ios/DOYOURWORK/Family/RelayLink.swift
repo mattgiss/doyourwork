@@ -101,13 +101,16 @@ enum RelayVault {
 /// What came of scanning a code on the phone that's joining.
 enum JoinOutcome: Equatable {
     case joined, notACode, usedOrExpired, offline
+    /// The server answered but the join didn't go through; the message says why.
+    case failed(JoinFailure)
 
     var message: String? {
         switch self {
         case .joined: nil
         case .notACode: "That isn't a DOYOURWORK code."
         case .usedOrExpired: "That code has expired or was already used. Ask for a new one."
-        case .offline: "Can't reach the server. Check the connection and try again."
+        case .offline: JoinFailure.offline.message
+        case .failed(let why): why.message
         }
     }
 }
@@ -138,7 +141,10 @@ extension AppStore {
         let client = RelayVault.client(code.keys)
         do {
             guard try await client.join(code) else { return .usedOrExpired }
-        } catch { return .offline }
+        } catch {
+            let why = JoinFailure(error)
+            return why == .offline ? .offline : .failed(why)
+        }
         RelayVault.save(code.keys)
         switchTransport(to: client)
         logs = []; shared = [:]; cards = [:]; removedIds = []
