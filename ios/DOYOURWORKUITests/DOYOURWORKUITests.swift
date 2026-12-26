@@ -781,8 +781,7 @@ final class DOYOURWORKUITests: XCTestCase {
         go(to: "family", in: app)
         let add = app.buttons["add-person"]
         reveal(add, in: app)
-        add.tap()
-        XCTAssertTrue(pin.waitForExistence(timeout: wait), "adding someone asks for the admin PIN")
+        tap(add, until: pin, "adding someone asks for the admin PIN")
         enterPin(adminCode, in: app)
         let save = app.buttons["Save"]
         XCTAssertTrue(save.waitForExistence(timeout: wait))
