@@ -169,16 +169,29 @@ jobs:
             echo "::warning::$DEVICE isn't on this runner; testing on $ALT instead"
             DEVICE="$ALT"
           fi
-          # A simulator that's still starting up can refuse the test runner ("failed to
-          # initialize for UI testing", or "Testing failed" before any test case starts),
-          # which says nothing about the app. Try once more. (Not on a launch timeout part way
-          # through: that would run the whole hour-long suite again.)
+          # Boot the simulator and wait until it's fully up before testing. A simulator that's
+          # still starting can't launch the app ("Timed out while launching application",
+          # "Timed out while acquiring background assertion"), which fails the first tests for
+          # reasons that have nothing to do with the app.
+          UDID=$(xcrun simctl list devices available -j | jq -r --arg n "$DEVICE" '
+            [.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-")) | .key as $rt | .value[]
+             | select(.name == $n) | {v: ($rt | split("iOS-")[1] | split("-") | map(tonumber)), udid}]
+            | sort_by(.v) | last | .udid // empty')
+          [ -n "$UDID" ] || { echo "::error::No iOS simulator named $DEVICE on this runner"; exit 1; }
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          # A simulator can still refuse the test runner ("failed to initialize for UI testing",
+          # or "Testing failed" before any test case starts), which says nothing about the app.
+          # Try once more. If the app can't launch for a test part way through, run just that
+          # test again (-retry-tests-on-failure) rather than the whole hour-long suite. A test
+          # that fails twice still fails the job.
           for attempt in 1 2; do
             rm -rf "results/$SLUG.xcresult"
             xcodebuild test \
               -project DOYOURWORK.xcodeproj \
               -scheme DOYOURWORK \
-              -destination "platform=iOS Simulator,name=$DEVICE,OS=latest" \
+              -destination "platform=iOS Simulator,id=$UDID" \
+              -retry-tests-on-failure -test-iterations 2 \
               -skip-testing:DOYOURWORKUITests/DOYOURWORKUITests/testAppStoreScreenshots \
               -resultBundlePath "results/$SLUG.xcresult" \
               < /dev/null 2>&1 | tee "build-$SLUG.log" \
